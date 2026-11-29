@@ -56,6 +56,34 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Helpers\AuthHelper.cs" />
+    <Compile Include="Helpers\DatabaseHelper.cs" />
+    <Compile Include="Helpers\GamificationHelper.cs" />
+    <Compile Include="Helpers\PasswordHelper.cs" />
+    <Compile Include="Global.asax.cs">
+      <DependentUpon>Global.asax</DependentUpon>
+    </Compile>
+    <Compile Include="Error.aspx.cs">
+      <DependentUpon>Error.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Error.aspx.designer.cs">
+      <DependentUpon>Error.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="NotFound.aspx.cs">
+      <DependentUpon>NotFound.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="NotFound.aspx.designer.cs">
+      <DependentUpon>NotFound.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Unauthorized.aspx.cs">
+      <DependentUpon>Unauthorized.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Unauthorized.aspx.designer.cs">
+      <DependentUpon>Unauthorized.aspx</DependentUpon>
+    </Compile>
     <Compile Include="auth-onboarding\AuthSecurity.cs" />
     <Compile Include="auth-onboarding\Login.aspx.cs">
       <DependentUpon>Login.aspx</DependentUpon>
@@ -110,21 +138,99 @@
       <DependentUpon>StudentProfile.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
     </Compile>
+    <Compile Include="Admin\StudentProfile.aspx.designer.cs">
+      <DependentUpon>StudentProfile.aspx</DependentUpon>
+    </Compile>
     <Compile Include="Admin\Challenges.aspx.cs">
       <DependentUpon>Challenges.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Challenges.aspx.designer.cs">
+      <DependentUpon>Challenges.aspx</DependentUpon>
     </Compile>
     <Compile Include="Admin\ChallengeDetails.aspx.cs">
       <DependentUpon>ChallengeDetails.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
     </Compile>
+    <Compile Include="Admin\ChallengeDetails.aspx.designer.cs">
+      <DependentUpon>ChallengeDetails.aspx</DependentUpon>
+    </Compile>
     <Compile Include="Admin\CreateChallenge.aspx.cs">
       <DependentUpon>CreateChallenge.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
     </Compile>
+    <Compile Include="Admin\CreateChallenge.aspx.designer.cs">
+      <DependentUpon>CreateChallenge.aspx</DependentUpon>
+    </Compile>
     <Compile Include="Admin\EditChallenge.aspx.cs">
       <DependentUpon>EditChallenge.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\EditChallenge.aspx.designer.cs">
+      <DependentUpon>EditChallenge.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Admin\Quests.aspx.cs">
+      <DependentUpon>Quests.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Quests.aspx.designer.cs">
+      <DependentUpon>Quests.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Admin\CreateQuest.aspx.cs">
+      <DependentUpon>CreateQuest.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\CreateQuest.aspx.designer.cs">
+      <DependentUpon>CreateQuest.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Admin\QuestDetails.aspx.cs">
+      <DependentUpon>QuestDetails.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\QuestDetails.aspx.designer.cs">
+      <DependentUpon>QuestDetails.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Admin\Achievements.aspx.cs">
+      <DependentUpon>Achievements.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Achievements.aspx.designer.cs">
+      <DependentUpon>Achievements.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Admin\AchievementDetails.aspx.cs">
+      <DependentUpon>AchievementDetails.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\AchievementDetails.aspx.designer.cs">
+      <DependentUpon>AchievementDetails.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Admin\CreateAchievement.aspx.cs">
+      <DependentUpon>CreateAchievement.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\CreateAchievement.aspx.designer.cs">
+      <DependentUpon>CreateAchievement.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Admin\EditAchievement.aspx.cs">
+      <DependentUpon>EditAchievement.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\EditAchievement.aspx.designer.cs">
+      <DependentUpon>EditAchievement.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Admin\ArchiveAchievement.aspx.cs">
+      <DependentUpon>ArchiveAchievement.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\ArchiveAchievement.aspx.designer.cs">
+      <DependentUpon>ArchiveAchievement.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Admin\Settings.aspx.cs">
+      <DependentUpon>Settings.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Admin\Settings.aspx.designer.cs">
+      <DependentUpon>Settings.aspx</DependentUpon>
     </Compile>
     <Compile Include="Student\StudentMaster.master.cs">
       <DependentUpon>StudentMaster.master</DependentUpon>
@@ -273,7 +379,6 @@
     <Compile Include="Student\Achievements.aspx.designer.cs">
       <DependentUpon>Achievements.aspx</DependentUpon>
     </Compile>
-
     <Compile Include="Student\Notes.aspx.cs">
       <DependentUpon>Notes.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
@@ -295,8 +400,19 @@
     <Compile Include="Database\test.aspx.designer.cs">
       <DependentUpon>test.aspx</DependentUpon>
     </Compile>
+    <Compile Include="WebForm1.aspx.cs">
+      <DependentUpon>WebForm1.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="WebForm1.aspx.designer.cs">
+      <DependentUpon>WebForm1.aspx</DependentUpon>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Global.asax" />
+    <Content Include="Error.aspx" />
+    <Content Include="NotFound.aspx" />
+    <Content Include="Unauthorized.aspx" />
     <Content Include="auth-onboarding\Login.aspx" />
     <Content Include="auth-onboarding\SignUp.aspx" />
     <Content Include="auth-onboarding\ForgotPassword.aspx" />
@@ -384,8 +500,8 @@
     <Content Include="Content\admin-create-quest.css" />
     <Content Include="Content\admin-settings.css" />
     <Content Include="Database\test.aspx" />
-
     <Content Include="Web.config" />
+    <Content Include="WebForm1.aspx" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Import Project="$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)\WebApplications\Microsoft.WebApplication.targets" Condition="Exists('$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)\WebApplications\Microsoft.WebApplication.targets')" />

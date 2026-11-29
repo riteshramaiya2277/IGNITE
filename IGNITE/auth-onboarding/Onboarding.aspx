@@ -12,7 +12,7 @@
     </head>
 
     <body class="onboarding-page">
-        <form id="form1" runat="server" method="post" novalidate>
+        <form id="form1" runat="server" method="post" enctype="multipart/form-data" novalidate>
             <main class="onboarding-shell">
                 <section class="onboarding-card" aria-label="IGNITE onboarding">
                     <a class="onboarding-brand" href="../MainScreen/Home.aspx"><img src="../assets/L1 1.svg"
@@ -31,7 +31,7 @@
                         <label class="photo-picker" for="profilePhoto"><span class="photo-placeholder"
                                 id="photo-preview"><span aria-hidden="true">+</span></span><span>Upload profile photo
                                 <small>Optional</small></span></label>
-                        <input class="visually-hidden" id="profilePhoto" type="file" accept="image/*" />
+                        <input class="visually-hidden" id="profilePhoto" name="profilePhoto" type="file" accept="image/*" />
                         <label class="wizard-label" for="fullName">Full Name</label>
                         <input class="wizard-input" id="fullName" name="fullName" type="text" autocomplete="name"
                             placeholder="Ritesh Ramaiya" value="<%= Server.HtmlEncode(FullNameValue == "Guest" ? string.Empty : FullNameValue) %>" />

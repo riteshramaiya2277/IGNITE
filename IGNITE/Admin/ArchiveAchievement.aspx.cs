@@ -1,30 +1,51 @@
 using System;
+using System.Data;
 using System.Web.UI;
+using IGNITE.Helpers;
 
 namespace IGNITE.Admin
 {
     public partial class ArchiveAchievement : Page
     {
+        private int _achId;
+
         protected void Page_Load(object sender, EventArgs e)
         {
+            AuthHelper.RequireManagement(this);
+
+            if (!int.TryParse(Request.QueryString["id"], out _achId) || _achId <= 0)
+            {
+                Response.Redirect("Achievements.aspx");
+                return;
+            }
+
             if (!IsPostBack)
             {
-                string title = Request.QueryString["title"];
-                if (!string.IsNullOrEmpty(title))
+                DataTable dt = DatabaseHelper.ExecuteQuery(@"
+                    SELECT Name,
+                           (SELECT COUNT(*) FROM UserAchievements WHERE AchievementId = @AchievementId) AS UnlockCount
+                    FROM Achievements
+                    WHERE AchievementId = @AchievementId",
+                    DatabaseHelper.CreateParam("@AchievementId", _achId));
+
+                if (dt.Rows.Count == 0)
                 {
-                    litAchievementTitle.Text = title;
+                    Response.Redirect("Achievements.aspx");
+                    return;
                 }
+
+                litAchName.Text = Server.HtmlEncode(DatabaseHelper.GetString(dt.Rows[0], "Name"));
+                litUnlockCount.Text = DatabaseHelper.GetInt(dt.Rows[0], "UnlockCount").ToString("N0");
             }
         }
 
         protected void btnConfirmArchive_Click(object sender, EventArgs e)
         {
-            Response.Redirect("Achievements.aspx");
-        }
+            DatabaseHelper.ExecuteNonQuery(
+                "UPDATE Achievements SET IsActive = 0 WHERE AchievementId = @AchievementId",
+                DatabaseHelper.CreateParam("@AchievementId", _achId));
 
-        protected void btnCancel_Click(object sender, EventArgs e)
-        {
-            Response.Redirect("Achievements.aspx");
+            Response.Redirect("Achievements.aspx?archived=1");
         }
     }
 }

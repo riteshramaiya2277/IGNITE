@@ -1,7 +1,7 @@
 using System;
-using System.Web;
-using System.Web.Security;
+using System.Data;
 using System.Web.UI;
+using IGNITE.Helpers;
 
 namespace IGNITE.Admin
 {
@@ -12,6 +12,13 @@ namespace IGNITE.Admin
             if (!IsPostBack)
             {
                 pnlError.Attributes["class"] = "status-alert";
+
+                int? userId = AuthHelper.GetCurrentUserId(Context);
+                if (userId.HasValue && string.Equals(AuthHelper.GetCurrentRole(Context), "Management", StringComparison.OrdinalIgnoreCase))
+                {
+                    Response.Redirect(ResolveUrl("~/Admin/Overview.aspx"), false);
+                    Context.ApplicationInstance.CompleteRequest();
+                }
             }
         }
 
@@ -31,27 +38,60 @@ namespace IGNITE.Admin
                 return;
             }
 
-            bool isValidId = string.Equals(adminId, "admin@ignite.com", StringComparison.OrdinalIgnoreCase) ||
-                             string.Equals(adminId, "admin", StringComparison.OrdinalIgnoreCase);
+            string lookupEmail = string.Equals(adminId, "admin", StringComparison.OrdinalIgnoreCase)
+                ? "admin@ignite.com"
+                : adminId;
 
-            bool isValidPassword = (password == "Admin@123" || password == "admin123" || password == "admin");
-
-            if (isValidId && isValidPassword)
+            try
             {
-                FormsAuthentication.SetAuthCookie("Admin", false);
-                Session["IGNITE.Authenticated"] = true;
-                Session["IsAdmin"] = true;
-                Session["AdminName"] = "Admin";
-                Session["FullName"] = "Administrator";
-                Session["Email"] = "admin@ignite.com";
-                Session["IGNITE.ProfileComplete"] = true;
+                DataTable dt = DatabaseHelper.ExecuteStoredProcedure(
+                    "sp_User_Login",
+                    DatabaseHelper.CreateParam("@Email", lookupEmail));
+
+                if (dt.Rows.Count == 0)
+                {
+                    ShowError("Invalid Admin credentials.");
+                    return;
+                }
+
+                DataRow userRow = dt.Rows[0];
+                string role = DatabaseHelper.GetString(userRow, "Role");
+                bool isActive = DatabaseHelper.GetBool(userRow, "IsActive", false);
+                string storedHash = DatabaseHelper.GetString(userRow, "PasswordHash");
+
+                if (!string.Equals(role, "Management", StringComparison.OrdinalIgnoreCase))
+                {
+                    ShowError("Access denied. Management privileges are required.");
+                    return;
+                }
+
+                if (!isActive)
+                {
+                    ShowError("This management account has been deactivated.");
+                    return;
+                }
+
+                if (!PasswordHelper.VerifyPassword(password, storedHash))
+                {
+                    ShowError("Invalid Admin credentials.");
+                    return;
+                }
+
+                int userId = DatabaseHelper.GetInt(userRow, "UserId");
+                DatabaseHelper.ExecuteNonQuery(
+                    "UPDATE dbo.Users SET LastLoginAt = GETDATE(), UpdatedAt = GETDATE() WHERE UserId = @UserId",
+                    DatabaseHelper.CreateParam("@UserId", userId));
+
+                AuthHelper.SignInUser(Context, userRow, rememberMe: false);
 
                 Response.Redirect(ResolveUrl("~/Admin/Overview.aspx"), false);
                 Context.ApplicationInstance.CompleteRequest();
-                return;
             }
-
-            ShowError("Invalid Admin credentials. Use admin@ignite.com and Admin@123.");
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("Admin login error: {0}", ex);
+                ShowError("Unable to sign in right now. Please try again.");
+            }
         }
 
         private void ShowError(string message)

@@ -1,128 +1,269 @@
 using System;
+using System.Data;
 using System.Web.UI;
+using System.Web.UI.WebControls;
+using IGNITE.Helpers;
 
 namespace IGNITE.Student
 {
     public partial class TaskDetail : Page
     {
+        private int TaskId
+        {
+            get
+            {
+                int id;
+                string raw = Request.QueryString["taskId"] ?? Request.QueryString["id"];
+                return int.TryParse(raw, out id) ? id : 0;
+            }
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
             {
+                BindCategoryDropdown();
                 LoadTaskDetails();
             }
         }
 
-        private void LoadTaskDetails()
+        private void BindCategoryDropdown()
         {
-            string taskId = Request.QueryString["taskId"] ?? "1";
-
-            switch (taskId)
+            DataTable cats = DatabaseHelper.ExecuteQuery("SELECT CategoryId, Name FROM dbo.Categories WHERE IsActive = 1 ORDER BY Name ASC");
+            ddlEditCategory.Items.Clear();
+            foreach (DataRow r in cats.Rows)
             {
-                case "2":
-                    SetTaskData(
-                        "Renaissance Art History Essay",
-                        "HISTORY",
-                        "IN PROGRESS",
-                        "badge-subject-history",
-                        "Tomorrow, 5:00 PM",
-                        "Medium Priority",
-                        "500",
-                        "Drafting the second section about the influence of patronage in Florence. Analyze how the Medici family funded architectural marvels and artistic commissions.",
-                        "Semester GPA 3.8",
-                        40
-                    );
-                    break;
-
-                case "3":
-                    SetTaskData(
-                        "Quantum Mechanics Quiz Prep",
-                        "PHYSICS",
-                        "PENDING",
-                        "badge-subject-physics",
-                        "May 18, 9:00 AM",
-                        "Low Priority",
-                        "250",
-                        "Reviewing Schrödinger equation and wave-particle duality concepts. Complete practice problems from chapters 3 and 4.",
-                        "Physics Mastery",
-                        50
-                    );
-                    break;
-
-                case "4":
-                    SetTaskData(
-                        "Sociology Case Study",
-                        "SOCIOLOGY",
-                        "COMPLETED",
-                        "badge-subject-sociology",
-                        "Submitted May 10",
-                        "Medium Priority",
-                        "450",
-                        "Analyze the impact of social media on urban communities in the 21st century.",
-                        "Ace Term 2 Finals",
-                        100
-                    );
-                    break;
-
-                case "1":
-                default:
-                    // Default matches exact Figma design in screenshot
-                    SetTaskData(
-                        "Advanced Calculus - Problem Set 4",
-                        "MATHEMATICS",
-                        "OVERDUE",
-                        "badge-subject-math-detail",
-                        "May 12, 2024",
-                        "High Priority",
-                        "250",
-                        "Complete exercises 15 through 32 from Chapter 4 on Derivatives. This set focuses on the application of the Chain Rule and implicit differentiation. Please ensure all steps are shown for exercise 24 and 28 as they will be weighted more heavily in the grading rubric.",
-                        "Ace Term 2 Finals",
-                        65
-                    );
-                    break;
+                ddlEditCategory.Items.Add(new ListItem(r["Name"].ToString(), r["CategoryId"].ToString()));
             }
         }
 
-        private void SetTaskData(
-            string title,
-            string subject,
-            string status,
-            string subjectClass,
-            string dueDate,
-            string priority,
-            string potentialXP,
-            string description,
-            string linkedGoal,
-            int goalPercent)
+        private DataRow GetOwnedTask(int userId)
         {
-            Title = title;
+            if (TaskId <= 0) return null;
+            DataTable dt = DatabaseHelper.ExecuteQuery(
+                @"SELECT t.*, ISNULL(c.Name, 'General') AS CategoryName,
+                         g.Title AS GoalTitle, g.CurrentValue AS GoalCurrent, g.TargetValue AS GoalTarget
+                  FROM dbo.Tasks t
+                  LEFT JOIN dbo.Categories c ON t.CategoryId = c.CategoryId
+                  LEFT JOIN dbo.Goals g ON t.GoalId = g.GoalId
+                  WHERE t.TaskId = @TaskId AND t.UserId = @UserId AND ISNULL(t.IsArchived, 0) = 0",
+                DatabaseHelper.CreateParam("@TaskId", TaskId),
+                DatabaseHelper.CreateParam("@UserId", userId));
+            return dt.Rows.Count > 0 ? dt.Rows[0] : null;
+        }
+
+        private void LoadTaskDetails()
+        {
+            int? uid = AuthHelper.GetCurrentUserId(Context);
+            if (!uid.HasValue) return;
+            int userId = uid.Value;
+
+            DataRow t = GetOwnedTask(userId);
+            if (t == null)
+            {
+                Response.Redirect("Tasks.aspx", false);
+                Context.ApplicationInstance.CompleteRequest();
+                return;
+            }
+
+            string title = DatabaseHelper.GetString(t, "Title");
+            string status = DatabaseHelper.GetString(t, "Status", "Pending");
+            DateTime? dueDate = DatabaseHelper.GetNullableDateTime(t, "DueDate");
+            if (status != "Completed" && dueDate.HasValue && dueDate.Value < DateTime.Now && status != "Overdue")
+            {
+                status = "Overdue";
+                DatabaseHelper.ExecuteNonQuery(
+                    "UPDATE dbo.Tasks SET Status = 'Overdue', UpdatedAt = GETDATE() WHERE TaskId = @TaskId AND UserId = @UserId",
+                    DatabaseHelper.CreateParam("@TaskId", TaskId),
+                    DatabaseHelper.CreateParam("@UserId", userId));
+            }
+
+            int baseXP = DatabaseHelper.GetInt(t, "XPReward", 25);
+            int overduePct = GamificationHelper.GetSettingInt("OverdueTaskXPPercent", 50);
+            int potentialXP = status == "Overdue" ? Math.Max(1, (int)Math.Round(baseXP * (overduePct / 100.0))) : baseXP;
+
+            Title = title + " — IGNITE";
             lblBreadcrumbTitle.InnerText = title;
             lblTaskTitle.InnerText = title;
+            lblSubjectBadge.InnerText = DatabaseHelper.GetString(t, "CategoryName", "GENERAL").ToUpperInvariant();
+            lblStatusBadge.InnerText = status == "InProgress" ? "IN PROGRESS" : status.ToUpperInvariant();
+            lblDueDate.InnerText = dueDate.HasValue ? dueDate.Value.ToString("MMM dd, yyyy h:mm tt") : "No due date";
+            lblPriority.InnerText = DatabaseHelper.GetString(t, "Priority", "Medium") + " Priority";
+            lblPotentialXP.InnerText = status == "Overdue" ? string.Format("{0} (Reduced from {1})", potentialXP, baseXP) : potentialXP.ToString();
+            lblTaskDesc.InnerText = string.IsNullOrWhiteSpace(DatabaseHelper.GetString(t, "Description")) ? "No description provided." : DatabaseHelper.GetString(t, "Description");
 
-            lblSubjectBadge.InnerText = subject;
-            lblSubjectBadge.Attributes["class"] = subjectClass;
+            litSidebarStatus.Text = status == "InProgress" ? "In Progress" : status;
+            litCreatedDate.Text = DatabaseHelper.GetDateTime(t, "CreatedAt").ToString("MMM dd, yyyy");
 
-            if (status.Equals("OVERDUE", StringComparison.OrdinalIgnoreCase))
+            btnMarkComplete.Visible = status != "Completed";
+
+            int? goalId = DatabaseHelper.GetNullableInt(t, "GoalId");
+            if (goalId.HasValue)
             {
-                lblStatusBadge.Attributes["class"] = "badge-status-overdue-detail";
-                lblStatusBadge.InnerHtml = "<span class=\"badge-dot-overdue\"></span><span>OVERDUE</span>";
+                pnlLinkedGoal.Visible = true;
+                lnkGoalHref.HRef = "GoalDetail.aspx?id=" + goalId.Value;
+                lblLinkedGoalTitle.InnerText = DatabaseHelper.GetString(t, "GoalTitle", "Linked Goal");
+                decimal gCurr = DatabaseHelper.GetDecimal(t, "GoalCurrent", 0m);
+                decimal gTarget = DatabaseHelper.GetDecimal(t, "GoalTarget", 100m);
+                int gPct = gTarget > 0 ? Math.Max(0, Math.Min(100, (int)Math.Round((gCurr * 100m) / gTarget))) : 0;
+                lblGoalPct.InnerText = gPct + "%";
+                goalProgressFill.Style["width"] = gPct + "%";
             }
             else
             {
-                lblStatusBadge.Attributes["class"] = "badge-status-overdue-detail";
-                lblStatusBadge.Style["background-color"] = "#E0E7FF";
-                lblStatusBadge.Style["color"] = "#4F46E5";
-                lblStatusBadge.InnerHtml = "<span>" + status + "</span>";
+                pnlLinkedGoal.Visible = false;
             }
 
-            lblDueDate.InnerText = dueDate;
-            lblPriority.InnerText = priority;
-            lblPotentialXP.InnerText = potentialXP;
-            lblTaskDesc.InnerText = description;
+            // Populate edit modal fields
+            txtEditTitle.Text = title;
+            txtEditDesc.Text = DatabaseHelper.GetString(t, "Description");
+            txtEditDueDate.Text = dueDate.HasValue ? dueDate.Value.ToString("yyyy-MM-dd") : "";
+            if (ddlEditPriority.Items.FindByValue(DatabaseHelper.GetString(t, "Priority")) != null)
+                ddlEditPriority.SelectedValue = DatabaseHelper.GetString(t, "Priority");
+            string catIdStr = DatabaseHelper.GetNullableInt(t, "CategoryId")?.ToString() ?? "";
+            if (ddlEditCategory.Items.FindByValue(catIdStr) != null)
+                ddlEditCategory.SelectedValue = catIdStr;
+            string editStatus = status == "Overdue" ? "Pending" : status;
+            if (ddlEditStatus.Items.FindByValue(editStatus) != null)
+                ddlEditStatus.SelectedValue = editStatus;
 
-            lblLinkedGoalTitle.InnerText = linkedGoal;
-            lblGoalPct.InnerText = goalPercent + "%";
-            goalProgressFill.Style["width"] = goalPercent + "%";
+            BindChecklist(userId);
+        }
+
+        private void BindChecklist(int userId)
+        {
+            DataTable items = DatabaseHelper.ExecuteQuery(
+                "SELECT ChecklistItemId, Title, IsCompleted FROM dbo.TaskChecklistItems WHERE TaskId = @TaskId AND UserId = @UserId ORDER BY ChecklistItemId ASC",
+                DatabaseHelper.CreateParam("@TaskId", TaskId),
+                DatabaseHelper.CreateParam("@UserId", userId));
+
+            int done = 0;
+            foreach (DataRow r in items.Rows)
+            {
+                if (DatabaseHelper.GetBool(r, "IsCompleted", false)) done++;
+            }
+            litChecklistProgress.Text = string.Format("{0} / {1}", done, items.Rows.Count);
+            rptChecklist.DataSource = items;
+            rptChecklist.DataBind();
+            pnlNoChecklist.Visible = items.Rows.Count == 0;
+        }
+
+        protected void btnMarkComplete_Click(object sender, EventArgs e)
+        {
+            int? uid = AuthHelper.GetCurrentUserId(Context);
+            if (!uid.HasValue) return;
+            int userId = uid.Value;
+
+            DataRow t = GetOwnedTask(userId);
+            if (t == null || DatabaseHelper.GetString(t, "Status") == "Completed") return;
+
+            DateTime? dueDate = DatabaseHelper.GetNullableDateTime(t, "DueDate");
+            bool isOverdue = DatabaseHelper.GetString(t, "Status") == "Overdue" || (dueDate.HasValue && dueDate.Value < DateTime.Now);
+            int baseXP = DatabaseHelper.GetInt(t, "XPReward", 25);
+            int overduePct = GamificationHelper.GetSettingInt("OverdueTaskXPPercent", 50);
+            int earned = isOverdue ? Math.Max(1, (int)Math.Round(baseXP * (overduePct / 100.0))) : baseXP;
+
+            DatabaseHelper.ExecuteNonQueryStoredProcedure(
+                "sp_Task_Complete",
+                DatabaseHelper.CreateParam("@TaskId", TaskId),
+                DatabaseHelper.CreateParam("@UserId", userId));
+
+            GamificationHelper.AwardXP(userId, earned, "Task", TaskId,
+                (isOverdue ? "Completed overdue task: " : "Completed task: ") + DatabaseHelper.GetString(t, "Title"));
+            GamificationHelper.UpdateQuestProgress(userId, "TaskBased", 1);
+            GamificationHelper.SyncChallengeProgress(userId, "CountBased", 1);
+
+            LoadTaskDetails();
+            (Master as StudentMaster)?.RefreshHeaderState();
+        }
+
+        protected void btnArchiveTask_Click(object sender, EventArgs e)
+        {
+            int? uid = AuthHelper.GetCurrentUserId(Context);
+            if (!uid.HasValue) return;
+
+            DatabaseHelper.ExecuteNonQuery(
+                "UPDATE dbo.Tasks SET IsArchived = 1, UpdatedAt = GETDATE() WHERE TaskId = @TaskId AND UserId = @UserId",
+                DatabaseHelper.CreateParam("@TaskId", TaskId),
+                DatabaseHelper.CreateParam("@UserId", uid.Value));
+
+            Response.Redirect("Tasks.aspx", false);
+            Context.ApplicationInstance.CompleteRequest();
+        }
+
+        protected void btnSaveEditTask_Click(object sender, EventArgs e)
+        {
+            int? uid = AuthHelper.GetCurrentUserId(Context);
+            if (!uid.HasValue) return;
+            DataRow t = GetOwnedTask(uid.Value);
+            if (t == null) return;
+
+            string title = (txtEditTitle.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(title)) return;
+
+            int catId;
+            int? categoryId = int.TryParse(ddlEditCategory.SelectedValue, out catId) ? (int?)catId : null;
+            DateTime due;
+            DateTime? dueDate = DateTime.TryParse(txtEditDueDate.Text, out due) ? (DateTime?)due.Date.AddHours(23).AddMinutes(59) : null;
+
+            DatabaseHelper.ExecuteNonQueryStoredProcedure(
+                "sp_Task_Update",
+                DatabaseHelper.CreateParam("@TaskId", TaskId),
+                DatabaseHelper.CreateParam("@UserId", uid.Value),
+                DatabaseHelper.CreateParam("@GoalId", DatabaseHelper.GetNullableInt(t, "GoalId")),
+                DatabaseHelper.CreateParam("@Title", title),
+                DatabaseHelper.CreateParam("@Description", (txtEditDesc.Text ?? string.Empty).Trim()),
+                DatabaseHelper.CreateParam("@DueDate", dueDate),
+                DatabaseHelper.CreateParam("@Priority", ddlEditPriority.SelectedValue),
+                DatabaseHelper.CreateParam("@CategoryId", categoryId),
+                DatabaseHelper.CreateParam("@Status", ddlEditStatus.SelectedValue));
+
+            LoadTaskDetails();
+        }
+
+        protected void btnAddSubtask_Click(object sender, EventArgs e)
+        {
+            int? uid = AuthHelper.GetCurrentUserId(Context);
+            if (!uid.HasValue || TaskId <= 0) return;
+
+            string note = (txtSubtaskNote.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(note)) return;
+
+            if (GetOwnedTask(uid.Value) == null) return;
+
+            DatabaseHelper.ExecuteNonQuery(
+                "INSERT INTO dbo.TaskChecklistItems (TaskId, UserId, Title, IsCompleted, CreatedAt) VALUES (@TaskId, @UserId, @Title, 0, GETDATE())",
+                DatabaseHelper.CreateParam("@TaskId", TaskId),
+                DatabaseHelper.CreateParam("@UserId", uid.Value),
+                DatabaseHelper.CreateParam("@Title", note));
+
+            txtSubtaskNote.Text = string.Empty;
+            LoadTaskDetails();
+        }
+
+        protected void rptChecklist_ItemCommand(object source, RepeaterCommandEventArgs e)
+        {
+            int? uid = AuthHelper.GetCurrentUserId(Context);
+            if (!uid.HasValue) return;
+            int itemId;
+            if (!int.TryParse(e.CommandArgument.ToString(), out itemId)) return;
+
+            if (e.CommandName == "ToggleItem")
+            {
+                DatabaseHelper.ExecuteNonQuery(
+                    "UPDATE dbo.TaskChecklistItems SET IsCompleted = CASE WHEN IsCompleted = 1 THEN 0 ELSE 1 END WHERE ChecklistItemId = @Id AND UserId = @UserId",
+                    DatabaseHelper.CreateParam("@Id", itemId),
+                    DatabaseHelper.CreateParam("@UserId", uid.Value));
+            }
+            else if (e.CommandName == "DeleteItem")
+            {
+                DatabaseHelper.ExecuteNonQuery(
+                    "DELETE FROM dbo.TaskChecklistItems WHERE ChecklistItemId = @Id AND UserId = @UserId",
+                    DatabaseHelper.CreateParam("@Id", itemId),
+                    DatabaseHelper.CreateParam("@UserId", uid.Value));
+            }
+
+            LoadTaskDetails();
         }
     }
 }

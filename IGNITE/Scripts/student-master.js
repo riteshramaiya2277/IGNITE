@@ -6,7 +6,47 @@
 document.addEventListener('DOMContentLoaded', function () {
     initUserProfileDropdown();
     initMobileNav();
+    initNotificationBell();
+    initStudentGlobalSearch();
 });
+
+function initNotificationBell() {
+    const btn = document.getElementById('btnNotifToggle');
+    const menu = document.getElementById('notifDropdownMenu');
+    if (!btn || !menu) return;
+
+    btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!menu.contains(e.target) && !btn.contains(e.target)) {
+            menu.style.display = 'none';
+        }
+    });
+}
+
+function initStudentGlobalSearch() {
+    const input = document.getElementById('studentGlobalSearchInput');
+    if (!input) return;
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('q')) {
+        input.value = params.get('q');
+    }
+
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const q = input.value.trim();
+            if (!q) return;
+            const path = window.location.pathname;
+            const studentRoot = path.substring(0, path.lastIndexOf('/') + 1);
+            window.location.href = studentRoot + 'Tasks.aspx?q=' + encodeURIComponent(q);
+        }
+    });
+}
 
 /**
  * Initializes the student user profile dropdown menu.

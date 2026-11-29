@@ -1,5 +1,4 @@
-<%@ Page Title="Calendar" Language="C#" MasterPageFile="~/Student/StudentMaster.master" AutoEventWireup="true"
-    CodeBehind="Calendar.aspx.cs" Inherits="IGNITE.Student.Calendar" %>
+<%@ Page Title="Calendar — IGNITE" Language="C#" MasterPageFile="~/Student/StudentMaster.master" AutoEventWireup="true" CodeBehind="Calendar.aspx.cs" Inherits="IGNITE.Student.Calendar" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
     <link href="<%= ResolveUrl("~/Content/dashboard.css") %>" rel="stylesheet" type="text/css" />
@@ -7,7 +6,7 @@
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="PageTitleContent" runat="server">
-    Dashboard
+    Calendar
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="MainContent" runat="server">
@@ -15,65 +14,59 @@
         <div class="calendar-header">
             <div class="cal-title-area">
                 <h1 class="cal-main-title">Academic Calendar</h1>
-                <p class="cal-subtitle">Track your deadlines, exams, and milestones.</p>
+                <p class="cal-subtitle">Track your task deadlines, goal milestones, and active challenges.</p>
             </div>
-            
+
             <div class="cal-controls">
                 <div class="cal-month-nav">
-                    <button class="btn-nav" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-                    <span class="cal-current-month">October 2024</span>
-                    <button class="btn-nav" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+                    <asp:LinkButton ID="btnPrevPeriod" runat="server" CssClass="btn-nav" OnClick="btnPrevPeriod_Click" CausesValidation="false" ToolTip="Previous">&lt;</asp:LinkButton>
+                    <span class="cal-current-month"><asp:Literal ID="litCurrentPeriod" runat="server">Month Year</asp:Literal></span>
+                    <asp:LinkButton ID="btnNextPeriod" runat="server" CssClass="btn-nav" OnClick="btnNextPeriod_Click" CausesValidation="false" ToolTip="Next">&gt;</asp:LinkButton>
                 </div>
-                <button class="btn-today" type="button">Today</button>
+                <asp:Button ID="btnToday" runat="server" CssClass="btn-today" Text="Today" OnClick="btnToday_Click" CausesValidation="false" />
                 <div class="cal-view-toggle">
-                    <button class="btn-toggle active" type="button">Month</button>
-                    <button class="btn-toggle" type="button">Week</button>
+                    <asp:Button ID="btnMonthView" runat="server" CssClass="btn-toggle active" Text="Month" OnClick="btnMonthView_Click" CausesValidation="false" />
+                    <asp:Button ID="btnWeekView" runat="server" CssClass="btn-toggle" Text="Week" OnClick="btnWeekView_Click" CausesValidation="false" />
                 </div>
             </div>
         </div>
 
         <div class="calendar-body-layout">
-            <!-- Left Sidebar for Events -->
             <aside class="calendar-sidebar">
                 <div class="event-categories">
                     <h3 class="sidebar-title">EVENT CATEGORIES</h3>
                     <ul class="category-list">
-                        <li><span class="cat-dot" style="background-color: #485cff;"></span> Assignments</li>
-                        <li><span class="cat-dot" style="background-color: #ff4848;"></span> Exams</li>
-                        <li><span class="cat-dot" style="background-color: #ff8c00;"></span> Goals</li>
-                        <li><span class="cat-dot" style="background-color: #00c466;"></span> Academic Events</li>
+                        <li><span class="cat-dot" style="background-color: #485cff;"></span> Tasks &amp; Assignments</li>
+                        <li><span class="cat-dot" style="background-color: #ff8c00;"></span> Goals &amp; Milestones</li>
+                        <li><span class="cat-dot" style="background-color: #00c466;"></span> Challenges</li>
                     </ul>
                 </div>
 
                 <div class="event-details">
-                    <h3 class="sidebar-title">EVENT DETAILS</h3>
-                    
-                    <div class="event-detail-card card-assignment">
-                        <div class="card-header">
-                            <span class="tag tag-assignment">ASSIGNMENT</span>
-                            <span class="time">2:00 PM</span>
-                        </div>
-                        <h4 class="card-title">CS101: Final Project</h4>
-                        <p class="card-desc">Complete the final implementation of the Dijkstra algorithm visualizer and submit documentation.</p>
-                        <a href="#" class="card-link">View Details &rarr;</a>
-                    </div>
-                    
-                    <div class="event-detail-card card-goal">
-                        <div class="card-header">
-                            <span class="tag tag-goal">GOAL</span>
-                            <span class="time">Due Today</span>
-                        </div>
-                        <h4 class="card-title">Finish Research Paper</h4>
-                        <p class="card-desc">Complete the introduction and methodology sections for the Sociology paper.</p>
-                        <a href="#" class="card-link">Check Goal &rarr;</a>
-                    </div>
+                    <h3 class="sidebar-title">UPCOMING EVENTS</h3>
+
+                    <asp:Repeater ID="rptSidebarEvents" runat="server">
+                        <ItemTemplate>
+                            <div class='<%# Eval("CardCss") %>'>
+                                <div class="card-header">
+                                    <span class='<%# Eval("TagCss") %>'><%# Server.HtmlEncode(Eval("CategoryLabel").ToString()) %></span>
+                                    <span class="time"><%# Convert.ToDateTime(Eval("EventDate")).ToString("MMM dd") %></span>
+                                </div>
+                                <h4 class="card-title"><%# Server.HtmlEncode(Eval("Title").ToString()) %></h4>
+                                <p class="card-desc"><%# Server.HtmlEncode(Eval("Description").ToString()) %></p>
+                                <a href='<%# Eval("TargetUrl") %>' class="card-link">View Details &rarr;</a>
+                            </div>
+                        </ItemTemplate>
+                    </asp:Repeater>
+
+                    <asp:Panel ID="pnlNoSidebarEvents" runat="server" Visible="false" style="padding:14px; font-size:0.85rem; color:#78716C;">
+                        No events scheduled for this period.
+                    </asp:Panel>
                 </div>
             </aside>
 
-            <!-- Main Calendar Grid -->
             <div class="calendar-grid-container">
                 <div class="calendar-grid">
-                    <!-- Days Header -->
                     <div class="cal-day-header">MON</div>
                     <div class="cal-day-header">TUE</div>
                     <div class="cal-day-header">WED</div>
@@ -82,82 +75,29 @@
                     <div class="cal-day-header">SAT</div>
                     <div class="cal-day-header">SUN</div>
 
-                    <!-- Row 1 -->
-                    <div class="cal-cell empty"><span class="day-num">30</span></div>
-                    <div class="cal-cell"><span class="day-num">1</span></div>
-                    <div class="cal-cell"><span class="day-num">2</span></div>
-                    <div class="cal-cell">
-                        <span class="day-num">3</span>
-                        <div class="cal-event event-exam">Lab Report: Bio</div>
-                    </div>
-                    <div class="cal-cell"><span class="day-num">4</span></div>
-                    <div class="cal-cell empty"><span class="day-num">5</span></div>
-                    <div class="cal-cell empty"><span class="day-num">6</span></div>
-
-                    <!-- Row 2 -->
-                    <div class="cal-cell"><span class="day-num">7</span></div>
-                    <div class="cal-cell">
-                        <span class="day-num">8</span>
-                        <div class="cal-event event-academic">Guest Lecture: AI</div>
-                    </div>
-                    <div class="cal-cell"><span class="day-num">9</span></div>
-                    <div class="cal-cell">
-                        <span class="day-num">10</span>
-                        <div class="cal-event event-exam">Midterm: Calc</div>
-                    </div>
-                    <div class="cal-cell"><span class="day-num">11</span></div>
-                    <div class="cal-cell empty"><span class="day-num">12</span></div>
-                    <div class="cal-cell empty"><span class="day-num">13</span></div>
-
-                    <!-- Row 3 -->
-                    <div class="cal-cell"><span class="day-num">14</span></div>
-                    <div class="cal-cell">
-                        <span class="day-num">15</span>
-                        <div class="cal-event event-goal">Research Paper</div>
-                    </div>
-                    <div class="cal-cell active-day">
-                        <span class="day-num highlight-num">16</span>
-                        <div class="cal-event event-assignment filled">CS101: Project</div>
-                        <div class="cal-event event-assignment filled">Submit Draft</div>
-                    </div>
-                    <div class="cal-cell"><span class="day-num">17</span></div>
-                    <div class="cal-cell"><span class="day-num">18</span></div>
-                    <div class="cal-cell empty"><span class="day-num">19</span></div>
-                    <div class="cal-cell empty"><span class="day-num">20</span></div>
-
-                    <!-- Row 4 -->
-                    <div class="cal-cell"><span class="day-num">21</span></div>
-                    <div class="cal-cell"><span class="day-num">22</span></div>
-                    <div class="cal-cell"><span class="day-num">23</span></div>
-                    <div class="cal-cell">
-                        <span class="day-num">24</span>
-                        <div class="cal-event event-exam">History Exam</div>
-                    </div>
-                    <div class="cal-cell"><span class="day-num">25</span></div>
-                    <div class="cal-cell empty"><span class="day-num">26</span></div>
-                    <div class="cal-cell empty"><span class="day-num">27</span></div>
-
-                    <!-- Row 5 -->
-                    <div class="cal-cell"><span class="day-num">28</span></div>
-                    <div class="cal-cell">
-                        <span class="day-num">29</span>
-                        <div class="cal-event event-academic">Seminar: Ethics</div>
-                    </div>
-                    <div class="cal-cell"><span class="day-num">30</span></div>
-                    <div class="cal-cell"><span class="day-num">31</span></div>
-                    <div class="cal-cell empty"><span class="day-num">1</span></div>
-                    <div class="cal-cell empty"><span class="day-num">2</span></div>
-                    <div class="cal-cell empty"><span class="day-num">3</span></div>
+                    <asp:Repeater ID="rptCalendarCells" runat="server" OnItemDataBound="rptCalendarCells_ItemDataBound">
+                        <ItemTemplate>
+                            <div class='<%# Eval("CellCss") %>'>
+                                <span class='<%# Convert.ToBoolean(Eval("IsToday")) ? "day-num highlight-num" : "day-num" %>'><%# Eval("DayNumber") %></span>
+                                <asp:Repeater ID="rptDayEvents" runat="server">
+                                    <ItemTemplate>
+                                        <a href='<%# Eval("TargetUrl") %>' class='<%# Eval("EventCss") %>' style="display:block; text-decoration:none;">
+                                            <%# Server.HtmlEncode(Eval("ShortTitle").ToString()) %>
+                                        </a>
+                                    </ItemTemplate>
+                                </asp:Repeater>
+                            </div>
+                        </ItemTemplate>
+                    </asp:Repeater>
                 </div>
 
                 <div class="calendar-footer">
                     <div class="cal-stats">
-                        <span class="stat-item"><span class="cat-dot" style="background-color: #ff4848;"></span> 12 Assignments</span>
-                        <span class="stat-item"><span class="cat-dot" style="background-color: #ff4848;"></span> 3 Exams</span>
+                        <span class="stat-item"><span class="cat-dot" style="background-color: #485cff;"></span> <asp:Literal ID="litTaskCount" runat="server">0 Tasks</asp:Literal></span>
+                        <span class="stat-item"><span class="cat-dot" style="background-color: #ff8c00;"></span> <asp:Literal ID="litGoalCount" runat="server">0 Goals</asp:Literal></span>
                     </div>
                     <div class="cal-help">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
-                        Click on any event to view detailed instructions or related resources.
+                        Click on any event pill to open the related task, goal, or challenge.
                     </div>
                 </div>
             </div>

@@ -4,6 +4,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+using IGNITE.Helpers;
 
 namespace IGNITE.Database
 {
@@ -42,6 +43,7 @@ namespace IGNITE.Database
 
         protected void Page_Load(object sender, EventArgs e)
         {
+            AuthHelper.RequireManagement(this);
             if (!IsPostBack)
             {
                 LoadTables();

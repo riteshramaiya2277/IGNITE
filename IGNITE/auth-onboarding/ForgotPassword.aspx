@@ -45,22 +45,33 @@ Inherits="IGNITE.AuthOnboarding.ForgotPassword" %>
             <p class="status-message" role="status" aria-live="polite">
               <%= Server.HtmlEncode(StatusMessage) %>
             </p>
-            <label for="email">Email address</label>
-            <input
-              id="email"
-              name="email"
-              type="text"
-              autocomplete="email"
-              value="<%= Server.HtmlEncode(EmailValue) %>"
-            />
-            <button
-              class="button button-primary"
-              type="submit"
-              name="intent"
-              value="recover"
-            >
-              Continue
-            </button>
+            <% if (IsResetMode) { %>
+              <input type="hidden" name="token" value="<%= Server.HtmlEncode(TokenValue) %>" />
+              <label for="newPassword">New password</label>
+              <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" />
+              <label for="confirmPassword">Confirm new password</label>
+              <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" />
+              <button class="button button-primary" type="submit" name="intent" value="reset">
+                Update Password
+              </button>
+            <% } else { %>
+              <label for="email">Email address</label>
+              <input
+                id="email"
+                name="email"
+                type="text"
+                autocomplete="email"
+                value="<%= Server.HtmlEncode(EmailValue) %>"
+              />
+              <button
+                class="button button-primary"
+                type="submit"
+                name="intent"
+                value="recover"
+              >
+                Continue
+              </button>
+            <% } %>
             <p class="form-switch"><a href="Login.aspx">Back to sign in</a></p>
             <p class="prototype-note">
               Password recovery will be available when persistent accounts and

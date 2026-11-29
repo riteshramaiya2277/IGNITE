@@ -10,6 +10,9 @@ namespace IGNITE.Admin
     {
         protected void Page_Load(object sender, EventArgs e)
         {
+            int adminUserId = IGNITE.Helpers.AuthHelper.RequireManagement(Page);
+            if (adminUserId <= 0) return;
+
             if (!IsPostBack)
             {
                 HighlightActiveNavigation();

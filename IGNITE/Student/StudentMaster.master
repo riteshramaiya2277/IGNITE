@@ -172,7 +172,35 @@
                                 <circle cx="11" cy="11" r="8"></circle>
                                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                             </svg>
-                            <input type="text" placeholder="Search..." class="search-input" />
+                            <input type="text" id="studentGlobalSearchInput" placeholder="Search..." class="search-input" />
+                        </div>
+
+                        <!-- In-App Notifications Bell -->
+                        <div class="notif-wrapper" style="position: relative; margin-left: 10px;">
+                            <button type="button" id="btnNotifToggle" title="Notifications" style="position: relative; width: 38px; height: 38px; border-radius: 50%; border: 1px solid #E5DFD3; background: #FFFDF9; color: #44403C; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                                </svg>
+                                <asp:Label ID="lblNotifBadge" runat="server" Visible="false" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:999px; background:#EF4444; color:#fff; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center; padding:0 4px;"></asp:Label>
+                            </button>
+                            <div id="notifDropdownMenu" style="display:none; position:absolute; right:0; top:46px; width:320px; max-height:380px; overflow-y:auto; background:#FFFFFF; border:1px solid #E5DFD3; border-radius:16px; box-shadow:0 16px 36px rgba(0,0,0,0.12); z-index:999; padding:12px;">
+                                <div style="display:flex; align-items:center; justify-content:space-between; padding:4px 6px 10px 6px; border-bottom:1px solid #F3EFE6;">
+                                    <strong style="font-size:13px; color:#18181B;">Notifications</strong>
+                                    <asp:LinkButton ID="btnMarkAllNotifsRead" runat="server" OnClick="btnMarkAllNotifsRead_Click" CausesValidation="false" style="font-size:11px; font-weight:700; color:#FF6B4A; text-decoration:none;">Mark all read</asp:LinkButton>
+                                </div>
+                                <asp:Repeater ID="rptNotifications" runat="server">
+                                    <ItemTemplate>
+                                        <div style="padding:10px 8px; border-bottom:1px solid #F7F4EE; <%# Convert.ToBoolean(Eval("IsRead")) ? "opacity:0.65;" : "background:#FFF9F5; border-radius:8px; margin-top:4px;" %>">
+                                            <div style="font-size:12px; font-weight:700; color:#18181B;"><%# Server.HtmlEncode(Eval("Title").ToString()) %></div>
+                                            <div style="font-size:11.5px; color:#57534E; margin-top:2px;"><%# Server.HtmlEncode(Eval("Message").ToString()) %></div>
+                                        </div>
+                                    </ItemTemplate>
+                                </asp:Repeater>
+                                <asp:Panel ID="pnlNoNotifications" runat="server" Visible="false" style="padding:18px 8px; text-align:center; font-size:12px; color:#78716C;">
+                                    You're all caught up!
+                                </asp:Panel>
+                            </div>
                         </div>
                     </div>
                 </header>

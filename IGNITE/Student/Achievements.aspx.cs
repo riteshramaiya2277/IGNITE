@@ -1,5 +1,8 @@
 using System;
+using System.Data;
+using System.Globalization;
 using System.Web.UI;
+using IGNITE.Helpers;
 
 namespace IGNITE.Student
 {
@@ -15,47 +18,77 @@ namespace IGNITE.Student
 
         private void LoadAchievementsData()
         {
-            int unlocked = 12;
-            int total = 45;
+            int? uid = AuthHelper.GetCurrentUserId(Context);
+            if (!uid.HasValue) return;
+            int userId = uid.Value;
 
-            if (Session["BadgesCount"] != null && int.TryParse(Session["BadgesCount"].ToString(), out int parsedBadges))
+            DataTable dt = DatabaseHelper.ExecuteQuery(
+                @"SELECT a.AchievementId, a.Name, a.Description, ISNULL(a.Icon, '🏆') AS Icon,
+                         a.RequirementType, a.RequirementValue, a.XPReward, a.IsHidden,
+                         ISNULL(a.AchievementType, '') AS AchievementType,
+                         ua.UnlockedAt,
+                         CASE WHEN ua.UserAchievementId IS NOT NULL THEN 1 ELSE 0 END AS IsUnlocked
+                  FROM dbo.Achievements a
+                  LEFT JOIN dbo.UserAchievements ua ON ua.AchievementId = a.AchievementId AND ua.UserId = @UserId
+                  WHERE a.IsActive = 1
+                  ORDER BY IsUnlocked DESC, a.XPReward ASC",
+                DatabaseHelper.CreateParam("@UserId", userId));
+
+            int total = dt.Rows.Count;
+            int unlocked = 0;
+
+            DataTable milestones = dt.Clone();
+            DataTable expert = dt.Clone();
+            DataTable hidden = dt.Clone();
+
+            foreach (DataRow r in dt.Rows)
             {
-                unlocked = parsedBadges;
+                bool isUnlocked = DatabaseHelper.GetBool(r, "IsUnlocked", false);
+                if (isUnlocked) unlocked++;
+
+                bool isHidden = DatabaseHelper.GetBool(r, "IsHidden", false);
+                string reqType = DatabaseHelper.GetString(r, "RequirementType");
+                string achType = DatabaseHelper.GetString(r, "AchievementType");
+
+                if (isHidden)
+                {
+                    hidden.ImportRow(r);
+                }
+                else if (string.Equals(achType, "Challenge", StringComparison.OrdinalIgnoreCase) ||
+                         reqType.Contains("Challenge") || reqType.Contains("Quest") || reqType == "XPWeekly" || reqType == "PerfectWeek")
+                {
+                    expert.ImportRow(r);
+                }
+                else
+                {
+                    milestones.ImportRow(r);
+                }
             }
 
             int remaining = Math.Max(0, total - unlocked);
-            double percent = (total > 0) ? ((double)unlocked / total) * 100.0 : 0;
+            double percent = total > 0 ? Math.Round((unlocked * 100.0) / total, 1) : 0.0;
 
-            if (litUnlockedCount != null)
-                litUnlockedCount.Text = unlocked.ToString();
+            litUnlockedCount.Text = unlocked.ToString();
+            litTotalCount.Text = total.ToString();
+            litRemainingCount.Text = remaining.ToString();
+            litProgressPercent.Text = percent.ToString(CultureInfo.InvariantCulture);
+            barTotalProgress.Style["width"] = percent.ToString(CultureInfo.InvariantCulture) + "%";
 
-            if (litTotalCount != null)
-                litTotalCount.Text = total.ToString();
+            var summary = GamificationHelper.GetUserLevelSummary(userId);
+            litBadgesUnlocked.Text = unlocked.ToString();
+            litStreakAchievementDays.Text = summary.ActiveStreakDays + " Days";
+            litTotalAchievementsXP.Text = summary.TotalXP.ToString("N0");
 
-            if (litRemainingCount != null)
-                litRemainingCount.Text = remaining.ToString();
+            rptMilestoneAchievements.DataSource = milestones;
+            rptMilestoneAchievements.DataBind();
 
-            if (litProgressPercent != null)
-                litProgressPercent.Text = Math.Round(percent, 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            rptExpertAchievements.DataSource = expert;
+            rptExpertAchievements.DataBind();
 
-            // Legacy fallbacks if rendered
-            if (litBadgesUnlocked != null)
-                litBadgesUnlocked.Text = unlocked.ToString();
-
-            if (litStreakAchievementDays != null)
-            {
-                int streak = 15;
-                if (Session["Streak"] != null && int.TryParse(Session["Streak"].ToString(), out int parsedStreak))
-                {
-                    streak = parsedStreak;
-                }
-                litStreakAchievementDays.Text = streak + " Days";
-            }
-
-            if (litTotalAchievementsXP != null && Session["TotalXP"] != null)
-            {
-                litTotalAchievementsXP.Text = Session["TotalXP"].ToString();
-            }
+            bool showHidden = GamificationHelper.GetSettingBool("HiddenAchievementSupport", true);
+            pnlHiddenSection.Visible = showHidden && hidden.Rows.Count > 0;
+            rptHiddenAchievements.DataSource = hidden;
+            rptHiddenAchievements.DataBind();
         }
     }
 }

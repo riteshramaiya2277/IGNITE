@@ -1,5 +1,6 @@
 using System;
 using System.Web.UI;
+using IGNITE.Helpers;
 
 namespace IGNITE.Student
 {
@@ -7,19 +8,36 @@ namespace IGNITE.Student
     {
         protected void Page_Load(object sender, EventArgs e)
         {
-            string id = Request.QueryString["id"] ?? string.Empty;
-            string type = Request.QueryString["type"] ?? string.Empty;
+            int userId = AuthHelper.RequireStudent(this);
+            if (userId <= 0) return;
 
-            if (string.Equals(id, "meditation", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(id, "flashcards", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(type, "binary", StringComparison.OrdinalIgnoreCase))
+            int habitId;
+            if (!int.TryParse(Request.QueryString["id"], out habitId) || habitId <= 0)
             {
-                Response.Redirect("HabitDetailBinary.aspx", true);
+                Response.Redirect("Habits.aspx", false);
+                Context.ApplicationInstance.CompleteRequest();
+                return;
             }
-            else
+
+            object typeObj = DatabaseHelper.ExecuteScalar(
+                "SELECT HabitType FROM dbo.Habits WHERE HabitId = @HabitId AND UserId = @UserId",
+                DatabaseHelper.CreateParam("@HabitId", habitId),
+                DatabaseHelper.CreateParam("@UserId", userId));
+
+            if (typeObj == null || typeObj == DBNull.Value)
             {
-                Response.Redirect("HabitDetailMeasurable.aspx", true);
+                Response.Redirect("Habits.aspx", false);
+                Context.ApplicationInstance.CompleteRequest();
+                return;
             }
+
+            string habitType = typeObj.ToString();
+            string target = string.Equals(habitType, "Binary", StringComparison.OrdinalIgnoreCase)
+                ? "HabitDetailBinary.aspx?id=" + habitId
+                : "HabitDetailMeasurable.aspx?id=" + habitId;
+
+            Response.Redirect(target, false);
+            Context.ApplicationInstance.CompleteRequest();
         }
     }
 }

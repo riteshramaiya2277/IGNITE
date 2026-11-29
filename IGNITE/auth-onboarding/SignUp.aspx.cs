@@ -1,6 +1,9 @@
 using System;
+using System.Data;
+using System.Data.SqlClient;
 using System.Net.Mail;
 using System.Web.UI;
+using IGNITE.Helpers;
 
 namespace IGNITE.AuthOnboarding
 {
@@ -25,12 +28,7 @@ namespace IGNITE.AuthOnboarding
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            if (IsPostBack)
-            {
-                return;
-            }
-
-            if (Request.HttpMethod == "POST")
+            if (!IsPostBack && Request.HttpMethod == "POST")
             {
                 ProcessSignUp();
             }
@@ -76,45 +74,91 @@ namespace IGNITE.AuthOnboarding
                 return;
             }
 
+            string policy = GamificationHelper.GetSetting("PasswordPolicy", "Standard");
+            if (string.Equals(policy, "Strict", StringComparison.OrdinalIgnoreCase))
+            {
+                bool hasUpper = false, hasDigit = false;
+                foreach (char c in passwordVal)
+                {
+                    if (char.IsUpper(c)) hasUpper = true;
+                    if (char.IsDigit(c)) hasDigit = true;
+                }
+                if (!hasUpper || !hasDigit)
+                {
+                    StatusMessage = "Password must include at least one uppercase letter and one number.";
+                    return;
+                }
+            }
+
             if (!string.Equals(passwordVal, confirmationVal, StringComparison.Ordinal))
             {
                 StatusMessage = "The passwords do not match.";
                 return;
             }
 
-            string savedEmail = Session["IGNITE.Auth.Email"] as string;
-            if (string.Equals(savedEmail, EmailValue, StringComparison.OrdinalIgnoreCase))
+            try
             {
-                StatusMessage = "An account for this email already exists in this browser session. Sign in instead.";
-                return;
+                object existing = DatabaseHelper.ExecuteScalar(
+                    "SELECT COUNT(1) FROM dbo.Users WHERE LOWER(Email) = LOWER(@Email)",
+                    DatabaseHelper.CreateParam("@Email", EmailValue));
+
+                if (existing != null && Convert.ToInt32(existing) > 0)
+                {
+                    StatusMessage = "An account with this email already exists. Please sign in instead.";
+                    return;
+                }
+
+                string passwordHash = PasswordHelper.HashPassword(passwordVal);
+                SqlParameter outUserId = DatabaseHelper.CreateOutputIntParam("@UserId");
+
+                DatabaseHelper.ExecuteNonQueryStoredProcedure(
+                    "sp_User_Register",
+                    DatabaseHelper.CreateParam("@FullName", FullNameValue),
+                    DatabaseHelper.CreateParam("@Email", EmailValue),
+                    DatabaseHelper.CreateParam("@PasswordHash", passwordHash),
+                    DatabaseHelper.CreateParam("@Role", "Student"),
+                    DatabaseHelper.CreateParam("@ProfileComplete", false),
+                    outUserId);
+
+                int newUserId = Convert.ToInt32(outUserId.Value);
+                DataTable userDt = DatabaseHelper.ExecuteStoredProcedure(
+                    "sp_User_GetById",
+                    DatabaseHelper.CreateParam("@UserId", newUserId));
+
+                if (userDt.Rows.Count > 0)
+                {
+                    AuthHelper.SignInUser(Context, userDt.Rows[0], rememberMe: false);
+                }
+
+                GamificationHelper.CreateNotification(
+                    newUserId,
+                    "Welcome",
+                    "Welcome to IGNITE!",
+                    "Complete your onboarding and start building your first habit streak.",
+                    null);
+
+                Response.Redirect(ResolveUrl("~/auth-onboarding/Onboarding.aspx"), false);
+                Context.ApplicationInstance.CompleteRequest();
             }
-
-            byte[] salt = AuthSecurity.CreateSalt();
-            Session["IGNITE.Auth.Email"] = EmailValue;
-            Session["IGNITE.Auth.Salt"] = salt;
-            Session["IGNITE.Auth.PasswordHash"] = AuthSecurity.HashPassword(passwordVal, salt);
-            Session["IGNITE.FullName"] = FullNameValue;
-            Session["FullName"] = FullNameValue;
-            Session["Email"] = EmailValue;
-            Session["IGNITE.Authenticated"] = true;
-            Session["IGNITE.ProfileComplete"] = false;
-
-            Response.Redirect(ResolveUrl("~/auth-onboarding/Onboarding.aspx"), false);
-            Context.ApplicationInstance.CompleteRequest();
+            catch (SqlException sqlEx) when (sqlEx.Number == 2627 || sqlEx.Number == 2601)
+            {
+                StatusMessage = "An account with this email already exists. Please sign in instead.";
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("SignUp error: {0}", ex);
+                StatusMessage = "Unable to create your account right now. Please try again.";
+            }
         }
 
         private static bool IsValidEmail(string value)
         {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return false;
-            }
-
+            if (string.IsNullOrWhiteSpace(value)) return false;
             try
             {
                 return string.Equals(new MailAddress(value).Address, value, StringComparison.OrdinalIgnoreCase);
             }
-            catch (Exception)
+            catch
             {
                 return false;
             }

@@ -10,57 +10,82 @@ namespace IGNITE.Student
     {
         protected void Page_Load(object sender, EventArgs e)
         {
+            int userId = IGNITE.Helpers.AuthHelper.RequireStudent(Page);
+            if (userId <= 0) return;
+
             if (!IsPostBack)
             {
                 HighlightActiveNavigation();
-                LoadStudentGamificationState();
+                LoadStudentGamificationState(userId);
             }
         }
 
-        private void LoadStudentGamificationState()
+        private void LoadStudentGamificationState(int userId)
         {
-            // 1. Student Name & Role
-            string name = Session["FullName"] as string;
-            if (string.IsNullOrWhiteSpace(name))
+            var summary = IGNITE.Helpers.GamificationHelper.GetUserLevelSummary(userId);
+            string name = Session["FullName"] as string ?? "Student";
+            litStudentName.Text = Server.HtmlEncode(name);
+            litStudentLevelTitle.Text = Server.HtmlEncode(string.Format("Level {0} {1}", summary.LevelNumber, summary.TitleName));
+            litStreakDays.Text = summary.ActiveStreakDays.ToString();
+            litLevelNum.Text = summary.LevelNumber.ToString();
+            litXPText.Text = string.Format("{0:N0} / {1:N0} XP", summary.TotalXP, summary.NextLevelRequiredXP);
+            xpProgressBar.Style["width"] = summary.ProgressPercent + "%";
+
+            LoadNotifications(userId);
+        }
+
+        public void RefreshHeaderState()
+        {
+            int? uid = IGNITE.Helpers.AuthHelper.GetCurrentUserId(Context);
+            if (uid.HasValue)
             {
-                name = (HttpContext.Current.User != null && HttpContext.Current.User.Identity.IsAuthenticated)
-                    ? HttpContext.Current.User.Identity.Name
-                    : "Alex Mercer";
+                LoadStudentGamificationState(uid.Value);
             }
-            litStudentName.Text = name;
+        }
 
-            string levelTitle = Session["LevelTitle"] as string ?? "Level 12 Scholar";
-            litStudentLevelTitle.Text = levelTitle;
+        private void LoadNotifications(int userId)
+        {
+            var dt = IGNITE.Helpers.DatabaseHelper.ExecuteQuery(
+                @"SELECT TOP 8 NotificationId, Type, Title, Message, IsRead, CreatedAt
+                  FROM dbo.Notifications
+                  WHERE UserId = @UserId
+                  ORDER BY IsRead ASC, CreatedAt DESC",
+                IGNITE.Helpers.DatabaseHelper.CreateParam("@UserId", userId));
 
-            // 2. Streak count (Default 15 as shown in Figma design)
-            int streak = 15;
-            int parsedStreak;
-            if (Session["Streak"] != null && int.TryParse(Session["Streak"].ToString(), out parsedStreak))
+            int unreadCount = 0;
+            foreach (System.Data.DataRow row in dt.Rows)
             {
-                streak = parsedStreak;
+                if (!IGNITE.Helpers.DatabaseHelper.GetBool(row, "IsRead", false)) unreadCount++;
             }
-            litStreakDays.Text = streak.ToString();
 
-            // 3. Level & XP values (Matching Figma design: LVL 12, 4,500 / 6,000 XP)
-            int levelNum = 12;
-            int parsedLvl;
-            if (Session["CurrentLevel"] != null && int.TryParse(Session["CurrentLevel"].ToString(), out parsedLvl))
+            if (lblNotifBadge != null)
             {
-                levelNum = parsedLvl;
+                lblNotifBadge.Visible = unreadCount > 0;
+                lblNotifBadge.Text = unreadCount > 9 ? "9+" : unreadCount.ToString();
             }
-            litLevelNum.Text = levelNum.ToString();
 
-            string xpText = Session["XPText"] as string ?? "4,500 / 6,000 XP";
-            litXPText.Text = xpText;
-
-            int xpPercent = 75; // 4500 / 6000 = 75%
-            int parsedPct;
-            if (Session["XPProgressPercent"] != null && int.TryParse(Session["XPProgressPercent"].ToString(), out parsedPct))
+            if (rptNotifications != null)
             {
-                xpPercent = Math.Max(0, Math.Min(100, parsedPct));
+                rptNotifications.DataSource = dt;
+                rptNotifications.DataBind();
             }
-            xpProgressBar.Style["width"] = xpPercent + "%";
 
+            if (pnlNoNotifications != null)
+            {
+                pnlNoNotifications.Visible = dt.Rows.Count == 0;
+            }
+        }
+
+        protected void btnMarkAllNotifsRead_Click(object sender, EventArgs e)
+        {
+            int? uid = IGNITE.Helpers.AuthHelper.GetCurrentUserId(Context);
+            if (!uid.HasValue) return;
+
+            IGNITE.Helpers.DatabaseHelper.ExecuteNonQuery(
+                "UPDATE dbo.Notifications SET IsRead = 1 WHERE UserId = @UserId AND IsRead = 0",
+                IGNITE.Helpers.DatabaseHelper.CreateParam("@UserId", uid.Value));
+
+            LoadStudentGamificationState(uid.Value);
         }
 
         private void HighlightActiveNavigation()

@@ -1,5 +1,5 @@
-<%@ Page Title="Settings — IGNITE Admin" Language="C#" MasterPageFile="~/Admin/AdminMaster.master"
-    AutoEventWireup="true" CodeFile="Settings.aspx.cs" Inherits="IGNITE.Admin.Settings" %>
+<%@ Page Title="Settings â€” IGNITE Admin" Language="C#" MasterPageFile="~/Admin/AdminMaster.master"
+    AutoEventWireup="true" CodeBehind="Settings.aspx.cs" Inherits="IGNITE.Admin.Settings" %>
 
     <asp:Content ID="HeadContent" ContentPlaceHolderID="head" runat="server">
         <link href="../Content/admin-settings.css" rel="stylesheet" type="text/css" />
@@ -702,19 +702,26 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <asp:Repeater ID="rptCategories" runat="server">
+                                <asp:Repeater ID="rptCategories" runat="server" OnItemCommand="rptCategories_ItemCommand">
                                         <ItemTemplate>
                                             <tr>
                                                 <td>
+                                                    <div style="font-weight:700; font-size:13px; color:#1a1a1a;"><%# Server.HtmlEncode(Eval("Name").ToString()) %></div>
                                                     <span class="category-desc">
-                                                        <%# Eval("Description") %>
+                                                        <%# Server.HtmlEncode(Eval("Description").ToString()) %>
                                                     </span>
                                                 </td>
                                                 <td style="text-align: right;">
-                                                    <span
-                                                        class='<%# Eval("Status").ToString() == "ACTIVE" ? "status-badge-active" : "status-badge-inactive" %>'>
-                                                        <%# Eval("Status") %>
-                                                    </span>
+                                                    <asp:LinkButton ID="lnkToggleCategory" runat="server"
+                                                        CommandName="ToggleCategory"
+                                                        CommandArgument='<%# Eval("CategoryId") %>'
+                                                        CausesValidation="false"
+                                                        ToolTip="Click to toggle Active / Inactive"
+                                                        style="text-decoration:none;">
+                                                        <span class='<%# (bool)Eval("IsActive") ? "status-badge-active" : "status-badge-inactive" %>'>
+                                                            <%# (bool)Eval("IsActive") ? "ACTIVE" : "INACTIVE" %>
+                                                        </span>
+                                                    </asp:LinkButton>
                                                 </td>
                                             </tr>
                                         </ItemTemplate>
@@ -780,6 +787,15 @@
                                 <asp:TextBox ID="txtBaseXp" runat="server" CssClass="xp-input-box" Text="500">
                                 </asp:TextBox>
                                 <span class="xp-reward-label">XP per completed quest stage</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 4px;">
+                            <label class="form-label" for="<%= txtOverdueXpPercent.ClientID %>">Overdue Task XP Percentage</label>
+                            <div class="xp-reward-config-row">
+                                <asp:TextBox ID="txtOverdueXpPercent" runat="server" CssClass="xp-input-box" Text="50">
+                                </asp:TextBox>
+                                <span class="xp-reward-label">% of normal task XP awarded when overdue</span>
                             </div>
                         </div>
                     </div>
@@ -936,6 +952,12 @@
                     <button type="button" class="modal-close-btn" onclick="closeAddCategoryModal()" aria-label="Close">
                         &times;
                     </button>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="<%= txtNewCategoryName.ClientID %>">Category Name</label>
+                    <asp:TextBox ID="txtNewCategoryName" runat="server" CssClass="form-input"
+                        placeholder="e.g. Mindfulness"></asp:TextBox>
                 </div>
 
                 <div class="form-group">
