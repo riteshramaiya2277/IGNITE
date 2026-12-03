@@ -26,6 +26,8 @@ namespace IGNITE.Student
 
         private void BindQuests()
         {
+            GamificationHelper.SyncAllEntityQuests(_userId);
+
             TimeSpan untilMidnight = DateTime.Today.AddDays(1) - DateTime.Now;
             litDailyResetMeta.Text = string.Format("Resets in {0}h {1}m", Math.Max(0, (int)untilMidnight.TotalHours), Math.Max(0, untilMidnight.Minutes));
 
@@ -37,6 +39,8 @@ namespace IGNITE.Student
                 FROM Quests q
                 LEFT JOIN QuestProgress qp ON q.QuestId = qp.QuestId AND qp.UserId = @UserId
                 WHERE q.IsPublished = 1 AND q.IsActive = 1
+                  AND (q.StartDate IS NULL OR CONVERT(DATE, q.StartDate) <= CONVERT(DATE, GETDATE()))
+                  AND (q.EndDate IS NULL OR CONVERT(DATE, q.EndDate) >= CONVERT(DATE, GETDATE()))
                 ORDER BY q.QuestType ASC, q.QuestId ASC",
                 DatabaseHelper.CreateParam("@UserId", _userId));
 
@@ -56,7 +60,7 @@ namespace IGNITE.Student
                 decimal target = ParseDecimal(DatabaseHelper.GetString(row, "RequirementValue", "1"), 1m);
                 if (target <= 0m) target = 1m;
                 int xpReward = DatabaseHelper.GetInt(row, "XPReward");
-                DateTime endDate = DatabaseHelper.GetDateTime(row, "EndDate", DateTime.Today.AddDays(7));
+                DateTime? endDate = DatabaseHelper.GetNullableDateTime(row, "EndDate");
 
                 decimal current = row["CurrentProgress"] != DBNull.Value ? DatabaseHelper.GetDecimal(row, "CurrentProgress") : 0m;
                 bool isCompleted = DatabaseHelper.GetBool(row, "IsCompleted");
@@ -93,10 +97,14 @@ namespace IGNITE.Student
                     actionUrl = string.Empty;
                 }
 
-                int daysLeft = (int)Math.Ceiling((endDate.Date - DateTime.Today).TotalDays);
-                string dueLabel = daysLeft > 0
-                    ? string.Format("{0} day{1} remaining", daysLeft, daysLeft == 1 ? "" : "s")
-                    : (daysLeft == 0 ? "Ends today" : "Ongoing objective");
+                string dueLabel = "Ongoing objective";
+                if (endDate.HasValue)
+                {
+                    int daysLeft = (int)Math.Ceiling((endDate.Value.Date - DateTime.Today).TotalDays);
+                    dueLabel = daysLeft > 0
+                        ? string.Format("{0} day{1} remaining", daysLeft, daysLeft == 1 ? "" : "s")
+                        : (daysLeft == 0 ? "Ends today" : "Ended");
+                }
 
                 var vm = new
                 {
@@ -217,98 +225,19 @@ namespace IGNITE.Student
                 return;
             }
 
-            DataTable qDt = DatabaseHelper.ExecuteQuery(@"
-                SELECT q.QuestId, q.Title, q.RequirementType, q.RequirementValue, q.XPReward,
-                       qp.QuestProgressId, qp.CurrentProgress, qp.IsCompleted, qp.UpdatedAt
-                FROM Quests q
-                LEFT JOIN QuestProgress qp ON q.QuestId = qp.QuestId AND qp.UserId = @UserId
-                WHERE q.QuestId = @QuestId AND q.IsPublished = 1 AND q.IsActive = 1",
-                DatabaseHelper.CreateParam("@UserId", _userId),
-                DatabaseHelper.CreateParam("@QuestId", questId));
-
-            if (qDt.Rows.Count == 0)
-            {
-                BindQuests();
-                return;
-            }
-
-            DataRow row = qDt.Rows[0];
-            string title = DatabaseHelper.GetString(row, "Title");
-            string reqType = DatabaseHelper.GetString(row, "RequirementType");
-            decimal target = ParseDecimal(DatabaseHelper.GetString(row, "RequirementValue", "1"), 1m);
-            if (target <= 0m) target = 1m;
-            int xpReward = DatabaseHelper.GetInt(row, "XPReward");
-
-            int? progressId = DatabaseHelper.GetNullableInt(row, "QuestProgressId");
-            decimal current = row["CurrentProgress"] != DBNull.Value ? DatabaseHelper.GetDecimal(row, "CurrentProgress") : 0m;
-            bool isCompleted = DatabaseHelper.GetBool(row, "IsCompleted");
-            DateTime? updatedAt = DatabaseHelper.GetNullableDateTime(row, "UpdatedAt");
-
             if (e.CommandName == "Claim")
             {
-                if (!isCompleted && current >= target && progressId.HasValue)
-                {
-                    DatabaseHelper.ExecuteNonQuery(@"
-                        UPDATE QuestProgress
-                        SET IsCompleted = 1, CompletedAt = GETDATE(), UpdatedAt = GETDATE()
-                        WHERE QuestProgressId = @ProgressId AND UserId = @UserId AND IsCompleted = 0",
-                        DatabaseHelper.CreateParam("@ProgressId", progressId.Value),
-                        DatabaseHelper.CreateParam("@UserId", _userId));
-
-                    GamificationHelper.AwardXP(_userId, xpReward, "Quest", questId,
-                        "Completed quest: " + title, evaluateMilestones: true);
-                    GamificationHelper.UpdateQuestProgress(_userId, "QuestCount", 1);
-                    GamificationHelper.EvaluateAchievements(_userId);
-                    GamificationHelper.CreateNotification(_userId, "Quest", "Quest Completed!",
-                        string.Format("You claimed +{0} XP for completing \"{1}\"!", xpReward, title), questId);
-
-                    ShowFeedback(string.Format("🎉 Quest reward claimed! +{0} XP awarded for \"{1}\".", xpReward, Server.HtmlEncode(title)), true);
-                }
+                var res = GamificationHelper.ClaimQuestReward(_userId, questId);
+                ShowFeedback(Server.HtmlEncode(res.Message ?? "Unable to claim quest reward."), res.Success);
             }
-            else if (e.CommandName == "Advance" && !isCompleted)
+            else if (e.CommandName == "Advance")
             {
-                if (string.Equals(reqType, "LoginBased", StringComparison.OrdinalIgnoreCase) &&
-                    progressId.HasValue && updatedAt.HasValue && updatedAt.Value.Date == DateTime.Today && current > 0)
-                {
-                    ShowFeedback("You already completed your daily check-in today. Come back tomorrow!", false);
-                    BindQuests();
-                    return;
-                }
-
-                decimal next = Math.Min(target, current + 1m);
-                if (progressId.HasValue)
-                {
-                    DatabaseHelper.ExecuteNonQuery(@"
-                        UPDATE QuestProgress
-                        SET CurrentProgress = @Progress, UpdatedAt = GETDATE()
-                        WHERE QuestProgressId = @ProgressId AND UserId = @UserId",
-                        DatabaseHelper.CreateParam("@Progress", next),
-                        DatabaseHelper.CreateParam("@ProgressId", progressId.Value),
-                        DatabaseHelper.CreateParam("@UserId", _userId));
-                }
-                else
-                {
-                    DatabaseHelper.ExecuteNonQuery(@"
-                        INSERT INTO QuestProgress (QuestId, UserId, CurrentProgress, IsCompleted, CreatedAt, UpdatedAt)
-                        VALUES (@QuestId, @UserId, @Progress, 0, GETDATE(), GETDATE())",
-                        DatabaseHelper.CreateParam("@QuestId", questId),
-                        DatabaseHelper.CreateParam("@UserId", _userId),
-                        DatabaseHelper.CreateParam("@Progress", next));
-                }
-
-                if (next >= target)
-                {
-                    ShowFeedback(string.Format("✅ \"{0}\" reached {1:0.##}/{2:0.##}! Click Claim Reward to collect your +{3} XP.",
-                        Server.HtmlEncode(title), next, target, xpReward), true);
-                }
-                else
-                {
-                    ShowFeedback(string.Format("Progress updated for \"{0}\" ({1:0.##} / {2:0.##}).",
-                        Server.HtmlEncode(title), next, target), true);
-                }
+                var res = GamificationHelper.AdvanceQuestStep(_userId, questId);
+                ShowFeedback(Server.HtmlEncode(res.Message ?? "Unable to advance quest."), res.Success);
             }
 
             BindQuests();
+            (Master as StudentMaster)?.RefreshHeaderState();
         }
 
         private void ShowFeedback(string message, bool isSuccess)

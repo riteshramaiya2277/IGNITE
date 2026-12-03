@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
+using System.Web.Script.Serialization;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using IGNITE.Helpers;
@@ -123,7 +126,44 @@ namespace IGNITE.Admin
                 DatabaseHelper.CreateParam("@CompletionThreshold", thresholdVal.HasValue ? (object)thresholdVal.Value : DBNull.Value),
                 outParam);
 
+            int newChallengeId = (outParam.Value != null && outParam.Value != DBNull.Value) ? Convert.ToInt32(outParam.Value) : 0;
+            if (newChallengeId > 0)
+            {
+                SaveCustomMilestonesFromJson(newChallengeId, hdnCustomMilestonesJson.Value);
+            }
+
             Response.Redirect("Challenges.aspx?saved=1");
+        }
+
+        private class DraftChallengeMilestone
+        {
+            public string Title { get; set; }
+            public string Description { get; set; }
+            public decimal TargetValue { get; set; }
+        }
+
+        private void SaveCustomMilestonesFromJson(int challengeId, string json)
+        {
+            if (string.IsNullOrWhiteSpace(json) || json.Trim() == "[]") return;
+            try
+            {
+                var ser = new JavaScriptSerializer();
+                var items = ser.Deserialize<List<DraftChallengeMilestone>>(json);
+                if (items == null || items.Count == 0) return;
+
+                int order = 1;
+                foreach (var item in items)
+                {
+                    if (item == null || string.IsNullOrWhiteSpace(item.Title)) continue;
+                    decimal? tv = item.TargetValue > 0m ? (decimal?)item.TargetValue : order;
+                    GamificationHelper.SaveChallengeMilestone(challengeId, null, order, item.Title, item.Description, tv, syncChallengeTargetSteps: false);
+                    order++;
+                }
+            }
+            catch
+            {
+                // Ignore malformed optional JSON
+            }
         }
 
         private void ShowError(string message)

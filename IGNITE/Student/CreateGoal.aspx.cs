@@ -181,23 +181,35 @@ namespace IGNITE.Student
             string milestoneTitle = (txtInitialMilestone.Text ?? string.Empty).Trim();
             if (!string.IsNullOrEmpty(milestoneTitle))
             {
+                DateTime msDueParsed;
+                DateTime msDueDate = DateTime.TryParse(txtInitialMilestoneDue.Text, out msDueParsed)
+                    ? msDueParsed.Date
+                    : deadline;
+
                 DatabaseHelper.ExecuteNonQuery(
                     @"INSERT INTO dbo.GoalMilestones (GoalId, Title, TargetValue, CurrentValue, DueDate, Status, CreatedAt, UpdatedAt)
                       VALUES (@GoalId, @Title, 100, 0, @DueDate, 'Pending', GETDATE(), GETDATE())",
                     DatabaseHelper.CreateParam("@GoalId", newGoalId),
                     DatabaseHelper.CreateParam("@Title", milestoneTitle),
-                    DatabaseHelper.CreateParam("@DueDate", deadline));
+                    DatabaseHelper.CreateParam("@DueDate", msDueDate));
             }
 
             int linkTaskId;
             if (int.TryParse(ddlLinkTask.SelectedValue, out linkTaskId) && linkTaskId > 0)
             {
                 DatabaseHelper.ExecuteNonQuery(
-                    "UPDATE dbo.Tasks SET GoalId = @GoalId, UpdatedAt = GETDATE() WHERE TaskId = @TaskId AND UserId = @UserId",
+                    @"UPDATE dbo.Tasks
+                      SET GoalId = @GoalId,
+                          IsMilestone = @IsMilestone,
+                          UpdatedAt = GETDATE()
+                      WHERE TaskId = @TaskId AND UserId = @UserId",
                     DatabaseHelper.CreateParam("@GoalId", newGoalId),
+                    DatabaseHelper.CreateParam("@IsMilestone", chkLinkTaskMilestone.Checked),
                     DatabaseHelper.CreateParam("@TaskId", linkTaskId),
                     DatabaseHelper.CreateParam("@UserId", userId));
             }
+
+            GamificationHelper.RecalculateGoalProgress(userId, newGoalId);
 
             Response.Redirect("GoalDetail.aspx?id=" + newGoalId, false);
             Context.ApplicationInstance.CompleteRequest();

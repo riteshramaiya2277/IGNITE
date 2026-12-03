@@ -545,6 +545,17 @@
     transform: translateY(-1px);
 }
 
+.btn-goal-complete.completed,
+.btn-goal-complete.completed:hover,
+.btn-goal-complete.completed:disabled {
+    background-color: #ECFDF5;
+    border: 1px solid #A7E3CB;
+    color: #047857;
+    box-shadow: none;
+    cursor: default;
+    transform: none;
+}
+
 /* Two-column Layout */
 .goal-detail-layout {
     display: grid;
@@ -848,15 +859,27 @@
     width: 22px;
     height: 22px;
     border-radius: 50%;
+    border: 2px solid #CBD5E1;
+    background: #FFFFFF;
+    color: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     flex-shrink: 0;
+    font-size: 0.78rem;
+    font-weight: 800;
+    transition: all 0.15s ease;
+}
+
+.task-check-circle:hover {
+    border-color: #10B981;
+    background: #ECFDF5;
 }
 
 .task-check-circle.completed {
     background-color: #10B981;
+    border-color: #10B981;
     color: #FFFFFF;
 }
 
@@ -1386,6 +1409,665 @@
 
     .smart-framework-grid,
     .two-cards-row {
+        grid-template-columns: 1fr;
+    }
+
+    .goal-detail-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 640px) {
+    .goal-detail-top-nav {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .goal-detail-actions {
+        align-items: stretch;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        width: 100%;
+    }
+
+    .goal-detail-actions .btn-goal-action-text,
+    .goal-detail-actions .btn-goal-pause,
+    .goal-detail-actions .btn-goal-complete,
+    .goal-detail-actions .goal-completed-state {
+        justify-content: center;
+    }
+
+    .goal-hero-card {
+        padding: 24px 20px;
+    }
+}
+
+/* ==========================================================================
+   GOAL TASK MODALS, URGENCY & MILESTONE ROLES
+   ========================================================================== */
+.btn-link-existing-task {
+    background-color: #FFFFFF;
+    border: 1px solid #DDD6CB;
+    color: #18181B;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.btn-link-existing-task:hover {
+    background-color: #F5F2EC;
+    border-color: #C7BFB3;
+}
+
+.badge-milestone-task {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    background-color: #EDE9FE;
+    color: #6D28D9;
+}
+
+.badge-extra-task {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    background-color: #F3F4F6;
+    color: #6B7280;
+}
+
+.task-freq-badge.prio-high {
+    background-color: #FEE2E2;
+    color: #B91C1C;
+}
+
+.task-freq-badge.prio-medium {
+    background-color: #FEF3C7;
+    color: #B45309;
+}
+
+.task-freq-badge.prio-low {
+    background-color: #E0F2FE;
+    color: #0369A1;
+}
+
+.task-item-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.btn-task-mini-action {
+    border: 1px solid #DDD6CB;
+    background: #FFFFFF;
+    color: #57534E;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 8px;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.btn-task-mini-action:hover {
+    border-color: #DF6A74;
+    color: #DF6A74;
+    background: #FFF5F5;
+}
+
+.btn-task-unlink {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #9CA3AF;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.95rem;
+    transition: all 0.15s ease;
+}
+
+.btn-task-unlink:hover {
+    background-color: #FEE2E2;
+    color: #DC2626;
+}
+
+.milestone-card-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.milestone-summary-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #F5F2EC;
+    color: #44403C;
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+.milestone-section-divider {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #78716C;
+    margin: 12px 0 6px 0;
+}
+
+.goal-ready-banner {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #065F46;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.goal-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(24, 24, 27, 0.45);
+    backdrop-filter: blur(2px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 2500;
+}
+
+.goal-modal-overlay.open {
+    display: flex;
+}
+
+.goal-modal-card {
+    width: 100%;
+    max-width: 520px;
+    background: #FAF8F5;
+    border: 1px solid #E6DFD3;
+    border-radius: 22px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+    overflow: hidden;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.goal-modal-header {
+    padding: 18px 24px;
+    background: #F3EFE7;
+    border-bottom: 1px solid #E6DFD3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.goal-modal-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #18181B;
+}
+
+.btn-close-goal-modal {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: #E7E1D6;
+    color: #44403C;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-close-goal-modal:hover {
+    background: #DDD5C7;
+    color: #18181B;
+}
+
+.goal-modal-body {
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-height: 75vh;
+    overflow-y: auto;
+}
+
+.goal-modal-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.goal-modal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.goal-modal-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #44403C;
+}
+
+.goal-modal-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid #DDD6CB;
+    background: #FFFFFF;
+    font-family: inherit;
+    font-size: 0.88rem;
+    color: #18181B;
+    outline: none;
+}
+
+.goal-modal-input:focus {
+    border-color: #DF6A74;
+}
+
+.goal-checkbox-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #F3EFE7;
+    border: 1px solid #E6DFD3;
+    cursor: pointer;
+}
+
+.goal-checkbox-card input[type="checkbox"] {
+    margin-top: 3px;
+    accent-color: #DF6A74;
+    width: 16px;
+    height: 16px;
+}
+
+.goal-checkbox-title {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #18181B;
+}
+
+.goal-checkbox-sub {
+    display: block;
+    font-size: 0.74rem;
+    color: #78716C;
+    margin-top: 2px;
+}
+
+.goal-modal-footer {
+    padding: 14px 24px 18px 24px;
+    background: #F3EFE7;
+    border-top: 1px solid #E6DFD3;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.btn-goal-modal-cancel {
+    padding: 9px 18px;
+    border-radius: 10px;
+    border: 1px solid #DDD6CB;
+    background: #FFFFFF;
+    color: #44403C;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-goal-modal-submit {
+    padding: 9px 20px;
+    border-radius: 10px;
+    border: none;
+    background: #DF6A74;
+    color: #FFFFFF;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-goal-modal-submit:hover {
+    background: #CD5963;
+}
+
+.goal-toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: #18181B;
+    color: #FFFFFF;
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    opacity: 0;
+    transform: translateY(16px);
+    pointer-events: none;
+    transition: all 0.25s ease;
+    z-index: 3000;
+}
+
+.goal-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.extra-task-preview-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid #DDD6CB;
+    font-size: 0.83rem;
+}
+
+/* ==========================================================================
+   STRUCTURED GOAL MILESTONES UI
+   ========================================================================== */
+.milestone-card-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.milestone-progress-wrap {
+    background-color: #FAF8F5;
+    border: 1px solid #EBE5DA;
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+}
+
+.milestone-progress-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #57534E;
+    margin-bottom: 6px;
+}
+
+.milestone-progress-top strong {
+    color: #18181B;
+    font-weight: 800;
+}
+
+.milestone-progress-track {
+    width: 100%;
+    height: 8px;
+    background-color: #EAE4D9;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.milestone-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #DF6A74 0%, #E7886C 100%);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+}
+
+.milestone-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #78716C;
+    margin: 12px 0 8px 0;
+    padding-bottom: 4px;
+    border-bottom: 1px dashed #E6DFD3;
+}
+
+.milestone-step-card {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background-color: #FFFFFF;
+    border: 1px solid #E6DFD3;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.milestone-step-card:hover {
+    border-color: #D5CCC0;
+}
+
+.milestone-step-card.completed {
+    background-color: #F6FEF9;
+    border-color: #CFEFD9;
+}
+
+.milestone-step-left {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+}
+
+.milestone-step-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    background-color: #FFF1F2;
+    color: #D94E5C;
+    flex-shrink: 0;
+}
+
+.milestone-step-badge.completed {
+    background-color: #DCFCE7;
+    color: #15803D;
+}
+
+.milestone-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.milestone-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.milestone-due-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background-color: #F5F2EC;
+    color: #57534E;
+}
+
+.milestone-due-pill.overdue {
+    background-color: #FEE2E2;
+    color: #B91C1C;
+}
+
+.milestone-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.67rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.milestone-status-pill.done {
+    background-color: #DCFCE7;
+    color: #15803D;
+}
+
+.milestone-status-pill.pending {
+    background-color: #FEF3C7;
+    color: #B45309;
+}
+
+.milestone-status-pill.overdue {
+    background-color: #FEE2E2;
+    color: #B91C1C;
+}
+
+.create-milestone-row {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 12px;
+}
+
+/* Inline Checkable Milestones on Goals.aspx Cards */
+.goal-card-ms-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.goal-card-ms-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: #FAF8F5;
+    border: 1px solid #EAE3D7;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.goal-card-ms-item.is-done {
+    background: #F4FDF7;
+    border-color: #CBEFD8;
+}
+
+.goal-card-ms-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.goal-card-ms-check {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #CBD5E1;
+    background: #FFFFFF;
+    color: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-decoration: none;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.goal-card-ms-check:hover {
+    border-color: #10B981;
+    background: #ECFDF5;
+}
+
+.goal-card-ms-check.done {
+    background: #10B981;
+    border-color: #10B981;
+    color: #FFFFFF;
+}
+
+.goal-card-ms-title {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #292524;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.goal-card-ms-title.done {
+    text-decoration: line-through;
+    color: #9CA3AF;
+}
+
+.goal-card-ms-tag {
+    font-size: 0.63rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #EDE9FE;
+    color: #6D28D9;
+    text-transform: uppercase;
+    flex-shrink: 0;
+}
+
+.goal-card-ms-more {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #DF6A74;
+    text-align: right;
+    margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+    .goal-modal-grid-2,
+    .create-milestone-row {
         grid-template-columns: 1fr;
     }
 }

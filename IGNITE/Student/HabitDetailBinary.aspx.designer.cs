@@ -16,6 +16,7 @@ namespace IGNITE.Student
         protected global::System.Web.UI.WebControls.Literal litGoalStatusTitle;
         protected global::System.Web.UI.WebControls.Literal litGoalStatusSub;
         protected global::System.Web.UI.HtmlControls.HtmlGenericControl goalProgressBar;
+        protected global::System.Web.UI.WebControls.Literal litPointsNote;
         protected global::System.Web.UI.WebControls.Literal litQuestionSub;
         protected global::System.Web.UI.WebControls.Button btnYesComplete;
         protected global::System.Web.UI.WebControls.Button btnNoComplete;

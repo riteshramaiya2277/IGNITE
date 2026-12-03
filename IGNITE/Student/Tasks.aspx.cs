@@ -27,6 +27,16 @@ namespace IGNITE.Student
                 }
                 BindDropdowns();
                 BindTasks();
+
+                int revokedXp;
+                if (int.TryParse(Request.QueryString["revoked"], out revokedXp) && revokedXp > 0)
+                {
+                    ShowToast(string.Format("Task removed. {0} XP deducted.", revokedXp));
+                }
+                else if (Request.QueryString["removed"] == "1")
+                {
+                    ShowToast("Task removed.");
+                }
             }
         }
 
@@ -150,7 +160,6 @@ namespace IGNITE.Student
 
         protected void rptTasks_ItemCommand(object source, RepeaterCommandEventArgs e)
         {
-            if (e.CommandName != "CompleteTask") return;
             int? uid = AuthHelper.GetCurrentUserId(Context);
             if (!uid.HasValue) return;
             int userId = uid.Value;
@@ -158,34 +167,41 @@ namespace IGNITE.Student
             int taskId;
             if (!int.TryParse(e.CommandArgument.ToString(), out taskId)) return;
 
-            DataTable dt = DatabaseHelper.ExecuteQuery(
-                "SELECT Title, Status, DueDate, XPReward FROM dbo.Tasks WHERE TaskId = @TaskId AND UserId = @UserId",
-                DatabaseHelper.CreateParam("@TaskId", taskId),
-                DatabaseHelper.CreateParam("@UserId", userId));
-            if (dt.Rows.Count == 0) return;
-
-            DataRow t = dt.Rows[0];
-            if (DatabaseHelper.GetString(t, "Status") == "Completed") return;
-
-            DateTime? dueDate = DatabaseHelper.GetNullableDateTime(t, "DueDate");
-            bool isOverdue = DatabaseHelper.GetString(t, "Status") == "Overdue" || (dueDate.HasValue && dueDate.Value < DateTime.Now);
-            int baseXp = DatabaseHelper.GetInt(t, "XPReward", 25);
-            int overduePct = GamificationHelper.GetSettingInt("OverdueTaskXPPercent", 50);
-            int earned = isOverdue ? Math.Max(1, (int)Math.Round(baseXp * (overduePct / 100.0))) : baseXp;
-
-            DatabaseHelper.ExecuteNonQueryStoredProcedure(
-                "sp_Task_Complete",
-                DatabaseHelper.CreateParam("@TaskId", taskId),
-                DatabaseHelper.CreateParam("@UserId", userId));
-
-            GamificationHelper.AwardXP(userId, earned, "Task", taskId,
-                (isOverdue ? "Completed overdue task: " : "Completed task: ") + DatabaseHelper.GetString(t, "Title"));
-            GamificationHelper.UpdateQuestProgress(userId, "TaskBased", 1);
-            GamificationHelper.SyncChallengeProgress(userId, "CountBased", 1);
-
-            BindTasks();
-            (Master as StudentMaster)?.RefreshHeaderState();
-            ShowToast(string.Format("Task completed! +{0} XP earned{1}.", earned, isOverdue ? " (reduced overdue rate)" : ""));
+            if (e.CommandName == "CompleteTask")
+            {
+                var res = GamificationHelper.SetTaskCompletion(userId, taskId, markCompleted: true);
+                if (res.Changed)
+                {
+                    BindTasks();
+                    (Master as StudentMaster)?.RefreshHeaderState();
+                    ShowToast(string.Format("Task completed! +{0} XP earned{1}.",
+                        res.XPDelta, res.WasOverdue ? " (reduced overdue rate)" : ""));
+                }
+            }
+            else if (e.CommandName == "ReopenTask")
+            {
+                var res = GamificationHelper.SetTaskCompletion(userId, taskId, markCompleted: false, revertStatus: "Pending");
+                if (res.Changed)
+                {
+                    BindTasks();
+                    (Master as StudentMaster)?.RefreshHeaderState();
+                    ShowToast(res.XPDelta < 0
+                        ? string.Format("Task reopened. {0} XP revoked.", Math.Abs(res.XPDelta))
+                        : "Task reopened.");
+                }
+            }
+            else if (e.CommandName == "ArchiveTask" || e.CommandName == "RemoveTask")
+            {
+                var res = GamificationHelper.RemoveOrArchiveTask(userId, taskId);
+                if (res.Changed)
+                {
+                    BindTasks();
+                    (Master as StudentMaster)?.RefreshHeaderState();
+                    ShowToast(res.XPDelta < 0
+                        ? string.Format("Task removed. {0} XP deducted.", Math.Abs(res.XPDelta))
+                        : "Task removed.");
+                }
+            }
         }
 
         protected void btnSaveNewTask_Click(object sender, EventArgs e)
@@ -200,10 +216,10 @@ namespace IGNITE.Student
                 return;
             }
 
-            int catId, goalId, xp;
+            int catId, goalId;
             int? categoryId = int.TryParse(ddlNewCategory.SelectedValue, out catId) ? (int?)catId : null;
             int? linkedGoalId = int.TryParse(ddlNewGoal.SelectedValue, out goalId) ? (int?)goalId : null;
-            if (!int.TryParse(txtNewXP.Text, out xp) || xp < 0) xp = 25;
+            int xp = GamificationHelper.GetDefaultTaskXP(ddlNewPriority.SelectedValue);
 
             DateTime due;
             DateTime? dueDate = DateTime.TryParse(txtNewDueDate.Text, out due) ? (DateTime?)due.Date.AddHours(23).AddMinutes(59) : null;
@@ -221,8 +237,25 @@ namespace IGNITE.Student
                 DatabaseHelper.CreateParam("@XPReward", xp),
                 outId);
 
+            int newTaskId = (outId.Value != null && outId.Value != DBNull.Value) ? Convert.ToInt32(outId.Value) : 0;
+            bool isMilestone = linkedGoalId.HasValue && chkNewIsMilestone.Checked;
+            if (newTaskId > 0 && isMilestone)
+            {
+                DatabaseHelper.ExecuteNonQuery(
+                    "UPDATE dbo.Tasks SET IsMilestone = 1, UpdatedAt = GETDATE() WHERE TaskId = @TaskId AND UserId = @UserId",
+                    DatabaseHelper.CreateParam("@TaskId", newTaskId),
+                    DatabaseHelper.CreateParam("@UserId", uid.Value));
+            }
+            if (linkedGoalId.HasValue)
+            {
+                GamificationHelper.RecalculateGoalProgress(uid.Value, linkedGoalId.Value);
+            }
+
             txtNewTitle.Text = string.Empty;
             txtNewDesc.Text = string.Empty;
+            txtNewDueDate.Text = string.Empty;
+            ddlNewGoal.SelectedIndex = 0;
+            chkNewIsMilestone.Checked = false;
             BindTasks();
             ShowToast("Task created!");
         }
@@ -236,13 +269,40 @@ namespace IGNITE.Student
             if (!int.TryParse(hfEditTaskId.Value, out taskId)) return;
 
             string title = (txtEditTitle.Text ?? string.Empty).Trim();
-            if (string.IsNullOrEmpty(title)) return;
+            if (string.IsNullOrEmpty(title))
+            {
+                ShowToast("Please enter a task title.");
+                return;
+            }
 
             int catId, goalId;
             int? categoryId = int.TryParse(ddlEditCategory.SelectedValue, out catId) ? (int?)catId : null;
             int? linkedGoalId = int.TryParse(ddlEditGoal.SelectedValue, out goalId) ? (int?)goalId : null;
             DateTime due;
             DateTime? dueDate = DateTime.TryParse(txtEditDueDate.Text, out due) ? (DateTime?)due.Date.AddHours(23).AddMinutes(59) : null;
+
+            DataTable existingDt = DatabaseHelper.ExecuteQuery(
+                "SELECT Status, DueDate, GoalId FROM dbo.Tasks WHERE TaskId = @TaskId AND UserId = @UserId",
+                DatabaseHelper.CreateParam("@TaskId", taskId),
+                DatabaseHelper.CreateParam("@UserId", uid.Value));
+            if (existingDt.Rows.Count == 0) return;
+
+            string prevStatus = DatabaseHelper.GetString(existingDt.Rows[0], "Status");
+            int? prevGoalId = DatabaseHelper.GetNullableInt(existingDt.Rows[0], "GoalId");
+
+            bool wasCompleted = string.Equals(prevStatus, "Completed", StringComparison.OrdinalIgnoreCase);
+            bool targetCompleted = string.Equals(ddlEditStatus.SelectedValue, "Completed", StringComparison.OrdinalIgnoreCase);
+
+            string updateStatus = ddlEditStatus.SelectedValue;
+            if (targetCompleted || wasCompleted)
+            {
+                updateStatus = prevStatus;
+            }
+            else if (string.Equals(updateStatus, "Pending", StringComparison.OrdinalIgnoreCase) &&
+                     dueDate.HasValue && dueDate.Value < DateTime.Now)
+            {
+                updateStatus = "Overdue";
+            }
 
             DatabaseHelper.ExecuteNonQueryStoredProcedure(
                 "sp_Task_Update",
@@ -254,10 +314,42 @@ namespace IGNITE.Student
                 DatabaseHelper.CreateParam("@DueDate", dueDate),
                 DatabaseHelper.CreateParam("@Priority", ddlEditPriority.SelectedValue),
                 DatabaseHelper.CreateParam("@CategoryId", categoryId),
-                DatabaseHelper.CreateParam("@Status", ddlEditStatus.SelectedValue));
+                DatabaseHelper.CreateParam("@Status", updateStatus));
+
+            bool editMilestone = linkedGoalId.HasValue && chkEditIsMilestone.Checked;
+            DatabaseHelper.ExecuteNonQuery(
+                "UPDATE dbo.Tasks SET IsMilestone = @IsMilestone, UpdatedAt = GETDATE() WHERE TaskId = @TaskId AND UserId = @UserId",
+                DatabaseHelper.CreateParam("@IsMilestone", editMilestone),
+                DatabaseHelper.CreateParam("@TaskId", taskId),
+                DatabaseHelper.CreateParam("@UserId", uid.Value));
+
+            if (prevGoalId.HasValue && (!linkedGoalId.HasValue || prevGoalId.Value != linkedGoalId.Value))
+            {
+                GamificationHelper.RecalculateGoalProgress(uid.Value, prevGoalId.Value);
+            }
+            if (linkedGoalId.HasValue)
+            {
+                GamificationHelper.RecalculateGoalProgress(uid.Value, linkedGoalId.Value);
+            }
+
+            string toastMsg = "Task updated!";
+            if (!wasCompleted && targetCompleted)
+            {
+                var res = GamificationHelper.SetTaskCompletion(uid.Value, taskId, markCompleted: true);
+                (Master as StudentMaster)?.RefreshHeaderState();
+                toastMsg = string.Format("Task completed! +{0} XP earned.", res.XPDelta);
+            }
+            else if (wasCompleted && !targetCompleted)
+            {
+                var res = GamificationHelper.SetTaskCompletion(uid.Value, taskId, markCompleted: false, revertStatus: ddlEditStatus.SelectedValue);
+                (Master as StudentMaster)?.RefreshHeaderState();
+                toastMsg = res.XPDelta < 0
+                    ? string.Format("Task reopened. {0} XP revoked.", Math.Abs(res.XPDelta))
+                    : "Task reopened.";
+            }
 
             BindTasks();
-            ShowToast("Task updated!");
+            ShowToast(toastMsg);
         }
 
         protected int GetReducedXP(object xpObj)

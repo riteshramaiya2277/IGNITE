@@ -2,6 +2,7 @@
 
 <asp:Content ID="HeadContent" ContentPlaceHolderID="head" runat="server">
     <link href="../Content/admin-create-challenge.css" rel="stylesheet" type="text/css" />
+    <link href="<%= ResolveUrl("~/Content/admin-challenge-details.css?v=2026120302") %>" rel="stylesheet" type="text/css" />
     <style>
         .create-challenge-container { display: flex; flex-direction: column; gap: 20px; padding: 16px 32px 48px 32px; background-color: #F5F2EB; min-height: calc(100vh - 70px); box-sizing: border-box; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
         .action-toolbar { display: flex; justify-content: space-between; align-items: center; padding: 4px 0 8px 0; }
@@ -121,6 +122,25 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Optional Custom Milestones Builder -->
+                <div class="form-card">
+                    <div class="cd-milestones-header" style="margin-bottom:14px;">
+                        <div class="card-section-header" style="margin-bottom:0;">
+                            <div class="section-accent-pill"></div>
+                            <h2 class="card-section-title">Custom Milestones (Optional)</h2>
+                        </div>
+                        <div class="cd-milestones-actions">
+                            <button type="button" class="cd-btn-ms-secondary" onclick="generateDefaultCreateMilestones()">Generate from Steps</button>
+                            <button type="button" class="cd-btn-ms-primary" onclick="openCreateMsModal()">+ Add Milestone</button>
+                        </div>
+                    </div>
+
+                    <asp:HiddenField ID="hdnCustomMilestonesJson" runat="server" Value="[]" />
+                    <div id="createMsList" class="cd-milestones-list">
+                        <div class="cd-ms-empty">No custom milestones queued yet. Students will see standard step milestones unless you add custom ones here.</div>
+                    </div>
+                </div>
             </div>
 
             <div class="create-col-right">
@@ -222,6 +242,117 @@
                 if (el) el.addEventListener('change', syncPreview);
             });
             syncPreview();
+            renderCreateMilestones();
         });
+
+        var createMsEditIndex = -1;
+        function getCreateMilestones() {
+            var hf = document.getElementById('<%= hdnCustomMilestonesJson.ClientID %>');
+            try { return JSON.parse((hf && hf.value) ? hf.value : '[]') || []; } catch (e) { return []; }
+        }
+        function setCreateMilestones(arr) {
+            var hf = document.getElementById('<%= hdnCustomMilestonesJson.ClientID %>');
+            if (hf) hf.value = JSON.stringify(arr || []);
+            renderCreateMilestones();
+        }
+        function escapeHtml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        function renderCreateMilestones() {
+            var list = getCreateMilestones();
+            var container = document.getElementById('createMsList');
+            if (!container) return;
+            if (!list.length) {
+                container.innerHTML = '<div class="cd-ms-empty">No custom milestones queued yet. Students will see standard step milestones unless you add custom ones here.</div>';
+                return;
+            }
+            var html = '';
+            list.forEach(function (m, idx) {
+                html += '<div class="cd-milestone-card">'
+                    + '<div class="cd-ms-left">'
+                    + '<span class="cd-ms-step-pill">M' + (idx + 1) + '</span>'
+                    + '<div style="flex:1; min-width:0;">'
+                    + '<div class="cd-ms-title-row"><p class="cd-ms-title">' + escapeHtml(m.Title) + '</p>'
+                    + '<span class="cd-ms-target-pill">Target: ' + escapeHtml(m.TargetValue || (idx + 1)) + '</span></div>'
+                    + (m.Description ? '<p class="cd-ms-desc">' + escapeHtml(m.Description) + '</p>' : '')
+                    + '</div></div>'
+                    + '<div class="cd-ms-actions">'
+                    + '<button type="button" class="cd-ms-btn" onclick="openCreateMsModal(' + idx + ')">Edit</button>'
+                    + '<button type="button" class="cd-ms-btn danger" onclick="removeCreateMilestone(' + idx + ')">Delete</button>'
+                    + '</div></div>';
+            });
+            container.innerHTML = html;
+        }
+        function generateDefaultCreateMilestones() {
+            var reqEl = document.getElementById('<%= txtRequirementValue.ClientID %>');
+            var dgEl = document.getElementById('<%= txtDailyGoal.ClientID %>');
+            var n = Math.min(14, Math.max(1, parseInt((reqEl && reqEl.value) ? reqEl.value : '7', 10) || 7));
+            var dg = dgEl ? dgEl.value.trim() : '';
+            var list = [];
+            for (var i = 1; i <= n; i++) {
+                list.push({ Title: 'Milestone ' + i, Description: dg || ('Complete checkpoint ' + i + ' of ' + n), TargetValue: i });
+            }
+            setCreateMilestones(list);
+        }
+        function openCreateMsModal(idx) {
+            var list = getCreateMilestones();
+            createMsEditIndex = (typeof idx === 'number' && idx >= 0 && idx < list.length) ? idx : -1;
+            var item = createMsEditIndex >= 0 ? list[createMsEditIndex] : { Title: '', Description: '', TargetValue: list.length + 1 };
+            document.getElementById('createMsModalTitle').textContent = createMsEditIndex >= 0 ? 'Edit Milestone' : 'Add Milestone';
+            document.getElementById('cmTitle').value = item.Title || '';
+            document.getElementById('cmDesc').value = item.Description || '';
+            document.getElementById('cmTarget').value = item.TargetValue || (list.length + 1);
+            document.getElementById('createChallengeMilestoneModal').classList.add('open');
+            setTimeout(function () { document.getElementById('cmTitle').focus(); }, 40);
+        }
+        function closeCreateMsModal() {
+            var m = document.getElementById('createChallengeMilestoneModal');
+            if (m) m.classList.remove('open');
+        }
+        function saveCreateMsModal() {
+            var title = document.getElementById('cmTitle').value.trim();
+            if (!title) { alert('Please enter a milestone title.'); return; }
+            var desc = document.getElementById('cmDesc').value.trim();
+            var tv = parseFloat(document.getElementById('cmTarget').value || '1');
+            if (isNaN(tv) || tv <= 0) tv = 1;
+            var list = getCreateMilestones();
+            var entry = { Title: title, Description: desc, TargetValue: tv };
+            if (createMsEditIndex >= 0) list[createMsEditIndex] = entry;
+            else list.push(entry);
+            setCreateMilestones(list);
+            closeCreateMsModal();
+        }
+        function removeCreateMilestone(idx) {
+            var list = getCreateMilestones();
+            list.splice(idx, 1);
+            setCreateMilestones(list);
+        }
     </script>
+
+    <div id="createChallengeMilestoneModal" class="cd-modal-overlay" onclick="if(event.target===this) closeCreateMsModal();">
+        <div class="cd-modal-card">
+            <div class="cd-modal-header">
+                <h3 id="createMsModalTitle" class="cd-modal-title">Add Milestone</h3>
+                <button type="button" class="cd-modal-close" onclick="closeCreateMsModal()">&times;</button>
+            </div>
+            <div class="cd-modal-body">
+                <div class="cd-modal-field">
+                    <label class="cd-modal-label">Milestone Title *</label>
+                    <input type="text" id="cmTitle" class="cd-modal-input" maxlength="150" placeholder="e.g. Complete Day 1 Warmup" />
+                </div>
+                <div class="cd-modal-field">
+                    <label class="cd-modal-label">Description</label>
+                    <textarea id="cmDesc" class="cd-modal-input" rows="2" maxlength="500" placeholder="Optional details for students..."></textarea>
+                </div>
+                <div class="cd-modal-field">
+                    <label class="cd-modal-label">Target Progress Checkpoint</label>
+                    <input type="number" id="cmTarget" class="cd-modal-input" step="0.01" value="1" />
+                </div>
+            </div>
+            <div class="cd-modal-footer">
+                <button type="button" class="cd-btn-ms-secondary" onclick="closeCreateMsModal()">Cancel</button>
+                <button type="button" class="cd-btn-ms-primary" onclick="saveCreateMsModal()">Save Milestone</button>
+            </div>
+        </div>
+    </div>
 </asp:Content>

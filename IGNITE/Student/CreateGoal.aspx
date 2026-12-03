@@ -2,7 +2,7 @@
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
     <link href="<%= ResolveUrl("~/Content/dashboard.css") %>" rel="stylesheet" type="text/css" />
-    <link href="<%= ResolveUrl("~/Content/goals.css") %>" rel="stylesheet" type="text/css" />
+    <link href="<%= ResolveUrl("~/Content/goals.css?v=2026120304") %>" rel="stylesheet" type="text/css" />
     <style>
         .create-goal-canvas { padding: 0 10px 40px 10px; font-family: 'Plus Jakarta Sans', sans-serif; color: #18181B; }
         .create-goal-header-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; gap: 16px; }
@@ -163,14 +163,30 @@
                 </div>
 
                 <asp:Panel ID="pnlInitialAddons" runat="server" CssClass="create-goal-card">
-                    <h3 class="create-smart-title" style="margin:0;">Optional First Milestone &amp; Task</h3>
-                    <div class="create-form-group">
-                        <label class="create-form-label">First Milestone Title</label>
-                        <asp:TextBox ID="txtInitialMilestone" runat="server" CssClass="create-form-input" placeholder="e.g. Complete Unit 1 Review" />
+                    <h3 class="create-smart-title" style="margin:0;">Initial Milestone &amp; Existing Task (Optional)</h3>
+                    <div class="create-milestone-row">
+                        <div class="create-form-group">
+                            <label class="create-form-label">First Milestone Title</label>
+                            <asp:TextBox ID="txtInitialMilestone" runat="server" CssClass="create-form-input" placeholder="e.g. Complete Unit 1 Review" />
+                        </div>
+                        <div class="create-form-group">
+                            <label class="create-form-label">Milestone Target Date</label>
+                            <asp:TextBox ID="txtInitialMilestoneDue" runat="server" CssClass="create-form-input" TextMode="Date" />
+                        </div>
                     </div>
                     <div class="create-form-group">
                         <label class="create-form-label">Link Existing Task</label>
                         <asp:DropDownList ID="ddlLinkTask" runat="server" CssClass="create-form-select" />
+                    </div>
+                    <label class="goal-checkbox-card">
+                        <asp:CheckBox ID="chkLinkTaskMilestone" runat="server" Checked="true" />
+                        <span>
+                            <span class="goal-checkbox-title">Count linked task as Major Milestone</span>
+                            <span class="goal-checkbox-sub">Counts toward SMART goal progress % automatically when completed.</span>
+                        </span>
+                    </label>
+                    <div style="font-size:0.78rem; color:#78716C;">
+                        Only existing tasks can be linked to SMART goals. Need a new task first? <a href="Tasks.aspx" style="color:#DF6A74; font-weight:700; text-decoration:none;">Create it in Tasks</a>.
                     </div>
                 </asp:Panel>
             </div>

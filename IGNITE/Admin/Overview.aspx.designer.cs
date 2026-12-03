@@ -19,7 +19,6 @@ namespace IGNITE.Admin
         protected global::System.Web.UI.WebControls.Literal litQuestCompletionNote;
         protected global::System.Web.UI.WebControls.Literal litTotalAchievements;
         protected global::System.Web.UI.WebControls.Literal litAchNewWeek;
-        protected global::System.Web.UI.WebControls.Literal litAvgStreak;
         protected global::System.Web.UI.WebControls.Repeater rptRecentActivity;
         protected global::System.Web.UI.WebControls.Panel pnlNoActivity;
         protected global::System.Web.UI.WebControls.Literal litActivitySummary;

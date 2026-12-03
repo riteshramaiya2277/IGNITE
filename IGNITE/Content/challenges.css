@@ -1263,6 +1263,10 @@
     font-size: 0.78rem;
     font-weight: 800;
     color: #18181B;
+    text-align: center;
+    line-height: 1.25;
+    padding: 0 4px;
+    word-break: break-word;
 }
 
 .day-box-status {

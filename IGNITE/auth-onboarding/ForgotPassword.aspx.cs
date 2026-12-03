@@ -10,30 +10,41 @@ namespace IGNITE.AuthOnboarding
 {
     public partial class ForgotPassword : Page
     {
+        protected global::System.Web.UI.WebControls.Panel pnlReset;
+        protected global::System.Web.UI.WebControls.HiddenField hfToken;
+        protected global::System.Web.UI.WebControls.TextBox txtNewPassword;
+        protected global::System.Web.UI.WebControls.RequiredFieldValidator rfvNewPassword;
+        protected global::System.Web.UI.WebControls.RegularExpressionValidator revNewPassword;
+        protected global::System.Web.UI.WebControls.TextBox txtConfirmPassword;
+        protected global::System.Web.UI.WebControls.RequiredFieldValidator rfvConfirmPassword;
+        protected global::System.Web.UI.WebControls.CompareValidator cmpNewPassword;
+        protected global::System.Web.UI.WebControls.Button btnResetPassword;
+        protected global::System.Web.UI.WebControls.Panel pnlRecover;
+        protected global::System.Web.UI.WebControls.TextBox txtEmail;
+        protected global::System.Web.UI.WebControls.RequiredFieldValidator rfvEmail;
+        protected global::System.Web.UI.WebControls.RegularExpressionValidator revEmail;
+        protected global::System.Web.UI.WebControls.Button btnRecover;
+
         protected string StatusMessage { get; private set; } = string.Empty;
-        protected string EmailValue { get; private set; } = string.Empty;
-        protected bool IsResetMode { get; private set; }
-        protected string TokenValue { get; private set; } = string.Empty;
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            TokenValue = (Request.QueryString["token"] ?? Request.Form["token"] ?? string.Empty).Trim();
-            IsResetMode = !string.IsNullOrEmpty(TokenValue);
-
-            if (Request.HttpMethod != "POST")
+            if (!IsPostBack)
             {
-                return;
+                string token = (Request.QueryString["token"] ?? string.Empty).Trim();
+                bool isReset = !string.IsNullOrEmpty(token);
+                hfToken.Value = token;
+                pnlReset.Visible = isReset;
+                pnlRecover.Visible = !isReset;
             }
+        }
 
-            string intent = Request.Form["intent"] ?? "recover";
-            if (string.Equals(intent, "reset", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(TokenValue))
-            {
-                HandlePasswordReset();
-                return;
-            }
+        protected void btnRecover_Click(object sender, EventArgs e)
+        {
+            if (!Page.IsValid) return;
 
-            EmailValue = (Request.Form["email"] ?? string.Empty).Trim();
-            if (!IsValidEmail(EmailValue))
+            string email = (txtEmail.Text ?? string.Empty).Trim();
+            if (!IsValidEmail(email))
             {
                 StatusMessage = "Enter a valid email address.";
                 return;
@@ -43,7 +54,7 @@ namespace IGNITE.AuthOnboarding
             {
                 DataTable dt = DatabaseHelper.ExecuteStoredProcedure(
                     "sp_User_Login",
-                    DatabaseHelper.CreateParam("@Email", EmailValue));
+                    DatabaseHelper.CreateParam("@Email", email));
 
                 if (dt.Rows.Count > 0 && DatabaseHelper.GetBool(dt.Rows[0], "IsActive", false))
                 {
@@ -68,10 +79,19 @@ namespace IGNITE.AuthOnboarding
             }
         }
 
-        private void HandlePasswordReset()
+        protected void btnResetPassword_Click(object sender, EventArgs e)
         {
-            string newPass = Request.Form["newPassword"] ?? string.Empty;
-            string confirmPass = Request.Form["confirmPassword"] ?? string.Empty;
+            if (!Page.IsValid) return;
+
+            string tokenValue = (hfToken.Value ?? string.Empty).Trim();
+            string newPass = txtNewPassword.Text ?? string.Empty;
+            string confirmPass = txtConfirmPassword.Text ?? string.Empty;
+
+            if (string.IsNullOrEmpty(tokenValue))
+            {
+                StatusMessage = "This reset link is invalid or has expired.";
+                return;
+            }
 
             if (newPass.Length < 8)
             {
@@ -87,7 +107,7 @@ namespace IGNITE.AuthOnboarding
 
             try
             {
-                string tokenHash = ComputeSha256(TokenValue);
+                string tokenHash = ComputeSha256(tokenValue);
                 DataTable dt = DatabaseHelper.ExecuteQuery(
                     @"SELECT TOP 1 TokenId, UserId
                       FROM dbo.PasswordResetTokens
@@ -114,7 +134,8 @@ namespace IGNITE.AuthOnboarding
                     "UPDATE dbo.PasswordResetTokens SET IsUsed = 1 WHERE TokenId = @TokenId",
                     DatabaseHelper.CreateParam("@TokenId", tokenId));
 
-                IsResetMode = false;
+                pnlReset.Visible = false;
+                pnlRecover.Visible = true;
                 StatusMessage = "Your password has been updated. You can now sign in.";
             }
             catch (Exception ex)

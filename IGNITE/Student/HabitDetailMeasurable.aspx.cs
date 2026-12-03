@@ -98,7 +98,9 @@ namespace IGNITE.Student
             if (logMap.ContainsKey(DateTime.Today))
             {
                 todayVal = DatabaseHelper.GetDecimal(logMap[DateTime.Today], "ActualValue", 0m);
-                todayPct = Math.Min(100, (int)Math.Round(DatabaseHelper.GetDecimal(logMap[DateTime.Today], "ProgressPercentage", 0m)));
+                bool doneToday = DatabaseHelper.GetBool(logMap[DateTime.Today], "IsCompleted", false);
+                // Recompute from the current target so the bar rebuilds after a capacity edit.
+                todayPct = GamificationHelper.ComputeTodayProgressPercent("Measurable", doneToday, todayVal, target);
                 todayXP = DatabaseHelper.GetInt(logMap[DateTime.Today], "XPEarned", 0);
             }
 
@@ -172,29 +174,18 @@ namespace IGNITE.Student
                 DatabaseHelper.CreateParam("@LogDate", DateTime.Today));
 
             decimal currVal = existingDt.Rows.Count > 0 ? DatabaseHelper.GetDecimal(existingDt.Rows[0], "ActualValue", 0m) : 0m;
-            bool wasDone = existingDt.Rows.Count > 0 && DatabaseHelper.GetBool(existingDt.Rows[0], "IsCompleted", false);
 
             decimal nextVal = Math.Min(target, currVal + addVal);
             decimal pct = Math.Min(100m, Math.Round((nextVal / target) * 100m, 2));
             bool completedNow = nextVal >= target;
 
-            DatabaseHelper.ExecuteNonQueryStoredProcedure(
-                "sp_Habit_LogCompletion",
-                DatabaseHelper.CreateParam("@HabitId", HabitId),
-                DatabaseHelper.CreateParam("@UserId", userId),
-                DatabaseHelper.CreateParam("@LogDate", DateTime.Today),
-                DatabaseHelper.CreateParam("@IsCompleted", completedNow),
-                DatabaseHelper.CreateParam("@ActualValue", nextVal),
-                DatabaseHelper.CreateParam("@ProgressPercentage", pct),
-                DatabaseHelper.CreateParam("@XPEarned", completedNow ? 30 : 0));
+            int delta = GamificationHelper.LogHabitCompletion(
+                userId, HabitId, DatabaseHelper.GetString(h, "Title"), DateTime.Today, completedNow,
+                nextVal, pct, 30, removeLogOnRevert: false);
 
-            if (completedNow && !wasDone)
+            if (delta > 0)
             {
-                GamificationHelper.RecalculateHabitStreak(HabitId, userId);
-                GamificationHelper.AwardXP(userId, 30, "Habit", HabitId, "Completed habit: " + DatabaseHelper.GetString(h, "Title"));
-                GamificationHelper.UpdateQuestProgress(userId, "HabitCount", 1);
-                GamificationHelper.SyncChallengeProgress(userId, "HabitBased", 1);
-                ShowToast("Daily goal met! +30 XP awarded.");
+                ShowToast("Daily goal met! +" + delta + " XP awarded.");
             }
             else
             {

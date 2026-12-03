@@ -284,23 +284,6 @@ button, input {
     box-shadow: 0 4px 12px rgba(222, 107, 122, 0.15);
 }
 
-.admin-avatar-ring {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    border: 2px solid var(--admin-accent-rose);
-    background-color: transparent;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: transform var(--admin-transition);
-}
-
-.admin-profile-card:hover .admin-avatar-ring {
-    transform: scale(1.05);
-}
-
 .admin-card-title {
     font-size: 1.12rem;
     font-weight: 700;

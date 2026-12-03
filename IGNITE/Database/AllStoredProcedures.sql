@@ -5,6 +5,13 @@
 USE [ignite--DB];
 GO
 
+IF COL_LENGTH('dbo.Tasks', 'IsMilestone') IS NULL
+BEGIN
+    ALTER TABLE dbo.Tasks ADD IsMilestone BIT NOT NULL CONSTRAINT DF_Tasks_IsMilestone DEFAULT 0;
+    EXEC('UPDATE dbo.Tasks SET IsMilestone = 1 WHERE GoalId IS NOT NULL AND Priority = ''High''');
+END
+GO
+
 -- =============================================
 -- 1. Auth & User Procedures
 -- =============================================
@@ -281,7 +288,7 @@ BEGIN
         SET IsCompleted = @IsCompleted,
             ActualValue = @ActualValue,
             ProgressPercentage = @ProgressPercentage,
-            XPEarned = CASE WHEN XPEarned > 0 THEN XPEarned ELSE @XPEarned END
+            XPEarned = @XPEarned
         WHERE HabitId = @HabitId AND UserId = @UserId AND LogDate = @LogDate;
     END
     ELSE
@@ -332,6 +339,7 @@ BEGIN
         ISNULL(c.Name, 'General') AS CategoryName,
         t.Status,
         t.XPReward,
+        ISNULL(t.IsMilestone, 0) AS IsMilestone,
         t.CompletedAt,
         t.CreatedAt,
         t.UpdatedAt
@@ -479,7 +487,7 @@ BEGIN
     );
 
     UPDATE dbo.Users
-    SET TotalXP = ISNULL(TotalXP, 0) + @Amount,
+    SET TotalXP = CASE WHEN ISNULL(TotalXP, 0) + @Amount < 0 THEN 0 ELSE ISNULL(TotalXP, 0) + @Amount END,
         UpdatedAt = GETDATE()
     WHERE UserId = @UserId;
 END

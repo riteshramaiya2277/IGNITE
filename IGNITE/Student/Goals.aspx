@@ -2,7 +2,7 @@
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
     <link href="<%= ResolveUrl("~/Content/dashboard.css") %>" rel="stylesheet" type="text/css" />
-    <link href="<%= ResolveUrl("~/Content/goals.css") %>" rel="stylesheet" type="text/css" />
+    <link href="<%= ResolveUrl("~/Content/goals.css?v=2026120305") %>" rel="stylesheet" type="text/css" />
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="PageTitleContent" runat="server">
@@ -21,15 +21,9 @@
 
         <div class="goals-filters-row">
             <div class="goals-tabs">
-                <asp:LinkButton ID="tabActive" runat="server" CssClass="tab-item active" CommandArgument="InProgress" OnClick="Tab_Click" CausesValidation="false">
-                    Active (<asp:Literal ID="litActiveCount" runat="server">0</asp:Literal>)
-                </asp:LinkButton>
-                <asp:LinkButton ID="tabCompleted" runat="server" CssClass="tab-item" CommandArgument="Completed" OnClick="Tab_Click" CausesValidation="false">
-                    Completed (<asp:Literal ID="litCompletedCount" runat="server">0</asp:Literal>)
-                </asp:LinkButton>
-                <asp:LinkButton ID="tabPaused" runat="server" CssClass="tab-item" CommandArgument="Paused" OnClick="Tab_Click" CausesValidation="false">
-                    Paused (<asp:Literal ID="litPausedCount" runat="server">0</asp:Literal>)
-                </asp:LinkButton>
+                <asp:LinkButton ID="tabActive" runat="server" CssClass="tab-item active" CommandArgument="InProgress" OnClick="Tab_Click" CausesValidation="false" Text="Active (0)" />
+                <asp:LinkButton ID="tabCompleted" runat="server" CssClass="tab-item" CommandArgument="Completed" OnClick="Tab_Click" CausesValidation="false" Text="Completed (0)" />
+                <asp:LinkButton ID="tabPaused" runat="server" CssClass="tab-item" CommandArgument="Paused" OnClick="Tab_Click" CausesValidation="false" Text="Paused (0)" />
             </div>
 
             <div class="goals-filter-dropdowns">
@@ -52,9 +46,9 @@
         </div>
 
         <div class="goals-grid">
-            <asp:Repeater ID="rptGoals" runat="server">
+            <asp:Repeater ID="rptGoals" runat="server" OnItemDataBound="rptGoals_ItemDataBound">
                 <ItemTemplate>
-                    <div class="goal-card" style="cursor:pointer;" onclick="window.location.href='GoalDetail.aspx?id=<%# Eval("GoalId") %>';">
+                    <div class="goal-card" style="cursor:pointer;" onclick="if(!event.target.closest('a,button')) window.location.href='GoalDetail.aspx?id=<%# Eval("GoalId") %>';">
                         <div class="goal-card-top">
                             <div class="goal-tags">
                                 <span class="tag tag-academic"><%# Server.HtmlEncode(Eval("Category").ToString().ToUpperInvariant()) %></span>
@@ -79,6 +73,34 @@
                             <div class="milestone-track">
                                 <div class="milestone-fill" style='<%# "width:" + Eval("MilestonePct") + "%;" %>'></div>
                             </div>
+
+                            <div class="goal-card-ms-checklist">
+                                <asp:Repeater ID="rptGoalCardMilestones" runat="server" OnItemCommand="rptGoalCardMilestones_ItemCommand">
+                                    <ItemTemplate>
+                                        <div class='<%# Convert.ToBoolean(Eval("IsCompleted")) ? "goal-card-ms-item is-done" : "goal-card-ms-item" %>'>
+                                            <div class="goal-card-ms-left">
+                                                <asp:LinkButton ID="btnCardToggleMs" runat="server"
+                                                    CommandName='<%# Eval("ToggleCommand") %>'
+                                                    CommandArgument='<%# Eval("CommandArg") %>'
+                                                    CausesValidation="false"
+                                                    OnClientClick="event.stopPropagation();"
+                                                    CssClass='<%# Convert.ToBoolean(Eval("IsCompleted")) ? "goal-card-ms-check done" : "goal-card-ms-check" %>'
+                                                    ToolTip="Check or uncheck milestone"
+                                                    Text='<%# Convert.ToBoolean(Eval("IsCompleted")) ? "✓" : "" %>' />
+                                                <span class='<%# Convert.ToBoolean(Eval("IsCompleted")) ? "goal-card-ms-title done" : "goal-card-ms-title" %>'>
+                                                    <%# Server.HtmlEncode(Eval("Title").ToString()) %>
+                                                </span>
+                                            </div>
+                                            <asp:PlaceHolder runat="server" Visible='<%# Convert.ToBoolean(Eval("IsTask")) %>'>
+                                                <span class="goal-card-ms-tag">TASK</span>
+                                            </asp:PlaceHolder>
+                                        </div>
+                                    </ItemTemplate>
+                                </asp:Repeater>
+                                <asp:Panel ID="pnlCardMoreMilestones" runat="server" Visible="false" CssClass="goal-card-ms-more">
+                                    <asp:Literal ID="litCardMoreMilestones" runat="server" />
+                                </asp:Panel>
+                            </div>
                         </div>
 
                         <div class="goal-stats">
@@ -96,7 +118,18 @@
             <asp:Button ID="btnResetFilters" runat="server" CssClass="btn-add-goal" Text="Reset Filters" OnClick="btnResetFilters_Click" CausesValidation="false" />
         </asp:Panel>
     </div>
+
+    <div id="goalToast" class="goal-toast"></div>
 </asp:Content>
 
 <asp:Content ID="Content4" ContentPlaceHolderID="ScriptsContent" runat="server">
+    <script type="text/javascript">
+        function showGoalToast(msg) {
+            var t = document.getElementById('goalToast');
+            if (!t) return;
+            t.innerText = msg;
+            t.classList.add('show');
+            setTimeout(function () { t.classList.remove('show'); }, 3000);
+        }
+    </script>
 </asp:Content>

@@ -33,15 +33,6 @@
 
         <div class="calendar-body-layout">
             <aside class="calendar-sidebar">
-                <div class="event-categories">
-                    <h3 class="sidebar-title">EVENT CATEGORIES</h3>
-                    <ul class="category-list">
-                        <li><span class="cat-dot" style="background-color: #485cff;"></span> Tasks &amp; Assignments</li>
-                        <li><span class="cat-dot" style="background-color: #ff8c00;"></span> Goals &amp; Milestones</li>
-                        <li><span class="cat-dot" style="background-color: #00c466;"></span> Challenges</li>
-                    </ul>
-                </div>
-
                 <div class="event-details">
                     <h3 class="sidebar-title">UPCOMING EVENTS</h3>
 

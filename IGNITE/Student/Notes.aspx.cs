@@ -99,6 +99,99 @@ namespace IGNITE.Student
             BindNotes();
         }
 
+        protected void btnKeepSave_Click(object sender, EventArgs e)
+        {
+            int noteId;
+            int.TryParse(hfKeepNoteId.Value, out noteId);
+
+            string title = (txtKeepTitle.Text ?? string.Empty).Trim();
+            string content = (txtKeepContent.Text ?? string.Empty).Trim();
+
+            if (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(content))
+            {
+                pnlNotesFeedback.Visible = true;
+                litNotesFeedback.Text = "Please add a title or content before saving.";
+                BindNotes();
+                return;
+            }
+
+            if (string.IsNullOrEmpty(title)) title = "Untitled Note";
+            if (title.Length > 100) title = title.Substring(0, 100);
+
+            string category = NormalizeCategory(hfKeepCategory.Value);
+            bool isPinned = hfKeepPinned.Value == "1";
+
+            if (noteId > 0)
+            {
+                DatabaseHelper.ExecuteNonQuery(@"
+                    UPDATE Notes
+                    SET Title = @Title,
+                        Content = @Content,
+                        Category = @Category,
+                        IsPinned = @IsPinned,
+                        UpdatedAt = GETDATE()
+                    WHERE NoteId = @NoteId AND UserId = @UserId",
+                    DatabaseHelper.CreateParam("@Title", title),
+                    DatabaseHelper.CreateParam("@Content", content),
+                    DatabaseHelper.CreateParam("@Category", category),
+                    DatabaseHelper.CreateParam("@IsPinned", isPinned),
+                    DatabaseHelper.CreateParam("@NoteId", noteId),
+                    DatabaseHelper.CreateParam("@UserId", _userId));
+
+                pnlNotesFeedback.Visible = true;
+                litNotesFeedback.Text = "Private note updated.";
+            }
+            else
+            {
+                DatabaseHelper.ExecuteNonQuery(@"
+                    INSERT INTO Notes (UserId, Title, Content, Category, IsPinned, CreatedAt, UpdatedAt)
+                    VALUES (@UserId, @Title, @Content, @Category, @IsPinned, GETDATE(), GETDATE())",
+                    DatabaseHelper.CreateParam("@UserId", _userId),
+                    DatabaseHelper.CreateParam("@Title", title),
+                    DatabaseHelper.CreateParam("@Content", content),
+                    DatabaseHelper.CreateParam("@Category", category),
+                    DatabaseHelper.CreateParam("@IsPinned", isPinned));
+
+                GamificationHelper.EvaluateAchievements(_userId);
+                (Master as StudentMaster)?.RefreshHeaderState();
+
+                pnlNotesFeedback.Visible = true;
+                litNotesFeedback.Text = "Private note created.";
+            }
+
+            BindNotes();
+        }
+
+        protected void btnKeepDelete_Click(object sender, EventArgs e)
+        {
+            int noteId;
+            if (int.TryParse(hfKeepNoteId.Value, out noteId) && noteId > 0)
+            {
+                DatabaseHelper.ExecuteNonQuery(
+                    "DELETE FROM Notes WHERE NoteId = @NoteId AND UserId = @UserId",
+                    DatabaseHelper.CreateParam("@NoteId", noteId),
+                    DatabaseHelper.CreateParam("@UserId", _userId));
+
+                pnlNotesFeedback.Visible = true;
+                litNotesFeedback.Text = "Private note deleted.";
+            }
+
+            BindNotes();
+        }
+
+        private static string NormalizeCategory(string raw)
+        {
+            switch ((raw ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "personal": return "Personal";
+                case "ideas": return "Ideas";
+                case "meetings": return "Meetings";
+                case "reading":
+                case "resources": return "Reading";
+                default: return "Academic";
+            }
+        }
+
         private static string GetTagCss(string category)
         {
             switch ((category ?? string.Empty).Trim().ToLowerInvariant())

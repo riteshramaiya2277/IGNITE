@@ -1,7 +1,7 @@
 <%@ Page Title="Challenge Details — IGNITE Admin" Language="C#" MasterPageFile="~/Admin/AdminMaster.master" AutoEventWireup="true" CodeBehind="ChallengeDetails.aspx.cs" Inherits="IGNITE.Admin.ChallengeDetails" %>
 
 <asp:Content ID="HeadContent" ContentPlaceHolderID="head" runat="server">
-    <link href="<%= ResolveUrl("~/Content/admin-challenge-details.css") %>" rel="stylesheet" type="text/css" />
+    <link href="<%= ResolveUrl("~/Content/admin-challenge-details.css?v=2026120302") %>" rel="stylesheet" type="text/css" />
     <style>
         .cd-feedback {
             padding: 12px 16px;
@@ -37,15 +37,15 @@
             <div>
                 <div class="details-title-row">
                     <h1><asp:Literal ID="litTitle" runat="server" /></h1>
-                    <span class="badge-published"><asp:Literal ID="litStatusBadge" runat="server" Text="PUBLISHED" /></span>
+                    <span id="statusBadge" runat="server" class="badge-published"><asp:Literal ID="litStatusBadge" runat="server" Text="PUBLISHED" /></span>
                 </div>
                 <div class="details-subtitle">
                     Challenge ID: #CHL-<asp:Literal ID="litChallengeId" runat="server" />
                     &nbsp;•&nbsp; Created by <asp:Literal ID="litCreatedBy" runat="server" Text="Admin" />
                 </div>
             </div>
-            <div class="details-header-actions" style="display:flex; gap:10px; flex-wrap:wrap;">
-                <asp:HyperLink ID="lnkEditChallenge" runat="server" CssClass="btn-primary" style="text-decoration:none;">Edit Challenge</asp:HyperLink>
+            <div class="details-header-actions">
+                <asp:HyperLink ID="lnkEditChallenge" runat="server" CssClass="btn-primary">Edit Challenge</asp:HyperLink>
                 <asp:Button ID="btnTogglePublish" runat="server" Text="Unpublish" CssClass="btn-secondary" OnClick="btnTogglePublish_Click" CausesValidation="false" />
                 <asp:Button ID="btnArchiveToggle" runat="server" Text="Archive" CssClass="btn-danger-outline" OnClick="btnArchiveToggle_Click" CausesValidation="false"
                     OnClientClick="return confirm('Toggle archive status for this challenge?');" />
@@ -75,39 +75,97 @@
             </div>
         </div>
 
-        <div class="section-card" style="background:#EAE6DF; border-radius:16px; padding:22px; margin-bottom:20px;">
-            <h3 style="margin:0 0 8px 0; font-size:14px; font-weight:800; color:#8C857D; text-transform:uppercase;">CHALLENGE OVERVIEW</h3>
-            <p style="margin:0 0 10px 0; font-size:14px; color:#292524; line-height:1.5;"><asp:Literal ID="litDescription" runat="server" /></p>
-            <div style="font-size:13px; color:#57534E;">
+        <div class="cd-section-card">
+            <h3 class="cd-section-label">CHALLENGE OVERVIEW</h3>
+            <p class="cd-overview-desc"><asp:Literal ID="litDescription" runat="server" /></p>
+            <div class="cd-goal-pill">
                 <strong>Daily / Step Goal:</strong> <asp:Literal ID="litDailyGoal" runat="server" Text="Not specified" />
             </div>
         </div>
 
-        <div class="table-container" style="background:#EAE6DF; border-radius:16px; padding:24px;">
-            <h3 style="margin:0 0 16px 0; font-size:14px; font-weight:800; color:#8C857D; text-transform:uppercase;">PARTICIPATING STUDENTS</h3>
-            <table class="participants-table" style="width:100%; border-collapse:collapse; font-size:13px;">
+        <div class="cd-section-card">
+            <div class="cd-milestones-header">
+                <div>
+                    <h3 class="cd-section-label" style="margin:0;">CHALLENGE MILESTONES (<asp:Literal ID="litMilestoneCount" runat="server" Text="0" />)</h3>
+                    <div style="font-size:12px; color:#78716C; margin-top:3px;">
+                        Customize checkpoints shown to students on this admin-created challenge.
+                    </div>
+                </div>
+                <asp:Panel ID="pnlAdminMilestoneActions" runat="server" CssClass="cd-milestones-actions">
+                    <asp:Button ID="btnSeedMilestones" runat="server" Text="Load Default Milestones" CssClass="cd-btn-ms-secondary"
+                        OnClick="btnSeedMilestones_Click" CausesValidation="false" Visible="false" />
+                    <button type="button" class="cd-btn-ms-primary" onclick="openAddChallengeMilestoneModal()">+ Add Milestone</button>
+                </asp:Panel>
+            </div>
+
+            <div class="cd-milestones-list">
+                <asp:Repeater ID="rptMilestones" runat="server" OnItemCommand="rptMilestones_ItemCommand">
+                    <ItemTemplate>
+                        <div class="cd-milestone-card">
+                            <div class="cd-ms-left">
+                                <span class="cd-ms-step-pill">M<%# Eval("StepOrder") %></span>
+                                <div style="flex:1; min-width:0;">
+                                    <div class="cd-ms-title-row">
+                                        <p class="cd-ms-title"><%# Server.HtmlEncode(Eval("Title").ToString()) %></p>
+                                        <span class="cd-ms-target-pill">Target: <%# Eval("TargetDisplay") %></span>
+                                    </div>
+                                    <asp:Panel runat="server" Visible='<%# !string.IsNullOrWhiteSpace(Eval("Description").ToString()) %>'>
+                                        <p class="cd-ms-desc"><%# Server.HtmlEncode(Eval("Description").ToString()) %></p>
+                                    </asp:Panel>
+                                </div>
+                            </div>
+                            <asp:Panel runat="server" CssClass="cd-ms-actions" Visible='<%# CanEditMilestones %>'>
+                                <asp:LinkButton ID="btnMsUp" runat="server" CommandName="MoveUp" CommandArgument='<%# Eval("MilestoneId") %>'
+                                    CausesValidation="false" CssClass="cd-ms-btn" ToolTip="Move up" Text="↑" />
+                                <asp:LinkButton ID="btnMsDown" runat="server" CommandName="MoveDown" CommandArgument='<%# Eval("MilestoneId") %>'
+                                    CausesValidation="false" CssClass="cd-ms-btn" ToolTip="Move down" Text="↓" />
+                                <button type="button" class="cd-ms-btn"
+                                    data-id='<%# Eval("MilestoneId") %>'
+                                    data-order='<%# Eval("StepOrder") %>'
+                                    data-title='<%# System.Web.HttpUtility.HtmlAttributeEncode(Eval("Title").ToString()) %>'
+                                    data-desc='<%# System.Web.HttpUtility.HtmlAttributeEncode(Eval("Description").ToString()) %>'
+                                    data-target='<%# Eval("TargetRaw") %>'
+                                    onclick="openEditChallengeMilestoneModal(this)">Edit</button>
+                                <asp:LinkButton ID="btnMsDelete" runat="server" CommandName="DeleteMilestone" CommandArgument='<%# Eval("MilestoneId") %>'
+                                    CausesValidation="false" CssClass="cd-ms-btn danger"
+                                    OnClientClick="return confirm('Delete this challenge milestone?');" Text="Delete" />
+                            </asp:Panel>
+                        </div>
+                    </ItemTemplate>
+                </asp:Repeater>
+
+                <asp:Panel ID="pnlNoMilestones" runat="server" Visible="false" CssClass="cd-ms-empty">
+                    No custom milestones saved yet — students currently see default step placeholders based on Target Steps.
+                    Click <strong>Load Default Milestones</strong> or <strong>+ Add Milestone</strong> above to customize them.
+                </asp:Panel>
+            </div>
+        </div>
+
+        <div class="cd-section-card">
+            <h3 class="cd-section-label" style="margin-bottom:14px;">PARTICIPATING STUDENTS</h3>
+            <table class="participants-table">
                 <thead>
                     <tr>
-                        <th style="text-align:left; padding-bottom:12px; border-bottom:1px solid #D8D4CC;">STUDENT</th>
-                        <th style="text-align:left; padding-bottom:12px; border-bottom:1px solid #D8D4CC;">JOINED</th>
-                        <th style="text-align:left; padding-bottom:12px; border-bottom:1px solid #D8D4CC;">PROGRESS</th>
-                        <th style="text-align:left; padding-bottom:12px; border-bottom:1px solid #D8D4CC;">STATUS</th>
+                        <th>STUDENT</th>
+                        <th>JOINED</th>
+                        <th>PROGRESS</th>
+                        <th>STATUS</th>
                     </tr>
                 </thead>
                 <tbody>
                     <asp:Repeater ID="rptParticipants" runat="server">
                         <ItemTemplate>
                             <tr>
-                                <td style="padding:12px 4px; border-bottom:1px solid #D8D4CC;">
+                                <td>
                                     <a href='StudentProfile.aspx?id=<%# Eval("UserId") %>' style="font-weight:700; color:#18181B; text-decoration:none;">
                                         <%# Server.HtmlEncode(Eval("FullName").ToString()) %>
                                     </a>
-                                    <div style="font-size:11px; color:#8C857D;"><%# Server.HtmlEncode(Eval("Email").ToString()) %></div>
+                                    <div style="font-size:11px; color:#78716C;"><%# Server.HtmlEncode(Eval("Email").ToString()) %></div>
                                 </td>
-                                <td style="padding:12px 4px; border-bottom:1px solid #D8D4CC;"><%# Convert.ToDateTime(Eval("JoinDate")).ToString("MMM dd, yyyy") %></td>
-                                <td style="padding:12px 4px; border-bottom:1px solid #D8D4CC; font-weight:700;"><%# Eval("ProgressLabel") %></td>
-                                <td style="padding:12px 4px; border-bottom:1px solid #D8D4CC;">
-                                    <span style='<%# (bool)Eval("IsCompleted") ? "color:#15803D; font-weight:700;" : "color:#D97706; font-weight:700;" %>'>
+                                <td><%# Convert.ToDateTime(Eval("JoinDate")).ToString("MMM dd, yyyy") %></td>
+                                <td style="font-weight:700;"><%# Eval("ProgressLabel") %></td>
+                                <td>
+                                    <span class='<%# (bool)Eval("IsCompleted") ? "badge-part-status badge-part-done" : "badge-part-status badge-part-progress" %>'>
                                         <%# (bool)Eval("IsCompleted") ? "Completed" : "In Progress" %>
                                     </span>
                                 </td>
@@ -121,4 +179,78 @@
             </asp:Panel>
         </div>
     </div>
+
+    <!-- Modal: Add / Edit Challenge Milestone -->
+    <div id="challengeMilestoneModal" class="cd-modal-overlay" onclick="if(event.target===this) closeChallengeMilestoneModal();">
+        <div class="cd-modal-card">
+            <div class="cd-modal-header">
+                <h3 id="cdMilestoneModalTitle" class="cd-modal-title">Add Challenge Milestone</h3>
+                <button type="button" class="cd-modal-close" onclick="closeChallengeMilestoneModal()">&times;</button>
+            </div>
+            <div class="cd-modal-body">
+                <asp:HiddenField ID="hfMilestoneId" runat="server" Value="0" />
+                <div class="cd-modal-field">
+                    <label class="cd-modal-label">Milestone Title *</label>
+                    <asp:TextBox ID="txtMsTitle" runat="server" CssClass="cd-modal-input" MaxLength="150" placeholder="e.g. Complete Day 1 Deep Focus Session" />
+                </div>
+                <div class="cd-modal-field">
+                    <label class="cd-modal-label">Description / Guidance</label>
+                    <asp:TextBox ID="txtMsDesc" runat="server" CssClass="cd-modal-input" TextMode="MultiLine" Rows="2" MaxLength="500" placeholder="What should the student accomplish for this milestone?" />
+                </div>
+                <div class="cd-modal-grid-2">
+                    <div class="cd-modal-field">
+                        <label class="cd-modal-label">Step Order</label>
+                        <asp:TextBox ID="txtMsStepOrder" runat="server" CssClass="cd-modal-input" TextMode="Number" Text="1" />
+                    </div>
+                    <div class="cd-modal-field">
+                        <label class="cd-modal-label">Target Progress Checkpoint</label>
+                        <asp:TextBox ID="txtMsTargetValue" runat="server" CssClass="cd-modal-input" TextMode="Number" step="0.01" placeholder="e.g. 1, 2, 3..." />
+                    </div>
+                </div>
+                <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; color:#44403C; cursor:pointer;">
+                    <asp:CheckBox ID="chkMsSyncTarget" runat="server" Checked="true" />
+                    <span>Sync challenge Target Steps when saving this milestone</span>
+                </label>
+            </div>
+            <div class="cd-modal-footer">
+                <button type="button" class="cd-btn-ms-secondary" onclick="closeChallengeMilestoneModal()">Cancel</button>
+                <asp:Button ID="btnSaveChallengeMilestone" runat="server" Text="Save Milestone" CssClass="cd-btn-ms-primary"
+                    OnClick="btnSaveChallengeMilestone_Click" CausesValidation="false" />
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        function openAddChallengeMilestoneModal() {
+            document.getElementById('cdMilestoneModalTitle').textContent = 'Add Challenge Milestone';
+            document.getElementById('<%= hfMilestoneId.ClientID %>').value = '0';
+            document.getElementById('<%= txtMsTitle.ClientID %>').value = '';
+            document.getElementById('<%= txtMsDesc.ClientID %>').value = '';
+            var nextStep = (parseInt(document.getElementById('<%= hdnNextMilestoneOrder.ClientID %>').value || '1', 10) || 1);
+            document.getElementById('<%= txtMsStepOrder.ClientID %>').value = nextStep;
+            document.getElementById('<%= txtMsTargetValue.ClientID %>').value = nextStep;
+            document.getElementById('<%= chkMsSyncTarget.ClientID %>').checked = true;
+            document.getElementById('challengeMilestoneModal').classList.add('open');
+            setTimeout(function () { document.getElementById('<%= txtMsTitle.ClientID %>').focus(); }, 40);
+        }
+
+        function openEditChallengeMilestoneModal(btn) {
+            if (!btn) return;
+            document.getElementById('cdMilestoneModalTitle').textContent = 'Edit Challenge Milestone';
+            document.getElementById('<%= hfMilestoneId.ClientID %>').value = btn.getAttribute('data-id') || '0';
+            document.getElementById('<%= txtMsTitle.ClientID %>').value = btn.getAttribute('data-title') || '';
+            document.getElementById('<%= txtMsDesc.ClientID %>').value = btn.getAttribute('data-desc') || '';
+            document.getElementById('<%= txtMsStepOrder.ClientID %>').value = btn.getAttribute('data-order') || '1';
+            document.getElementById('<%= txtMsTargetValue.ClientID %>').value = btn.getAttribute('data-target') || '';
+            document.getElementById('<%= chkMsSyncTarget.ClientID %>').checked = false;
+            document.getElementById('challengeMilestoneModal').classList.add('open');
+            setTimeout(function () { document.getElementById('<%= txtMsTitle.ClientID %>').focus(); }, 40);
+        }
+
+        function closeChallengeMilestoneModal() {
+            var m = document.getElementById('challengeMilestoneModal');
+            if (m) m.classList.remove('open');
+        }
+    </script>
+    <asp:HiddenField ID="hdnNextMilestoneOrder" runat="server" Value="1" />
 </asp:Content>

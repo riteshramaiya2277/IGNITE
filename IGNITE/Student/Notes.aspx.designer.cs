@@ -14,5 +14,12 @@ namespace IGNITE.Student
         protected global::System.Web.UI.WebControls.Panel pnlNotesFeedback;
         protected global::System.Web.UI.WebControls.Literal litNotesFeedback;
         protected global::System.Web.UI.WebControls.Repeater rptNotes;
+        protected global::System.Web.UI.WebControls.HiddenField hfKeepNoteId;
+        protected global::System.Web.UI.WebControls.HiddenField hfKeepCategory;
+        protected global::System.Web.UI.WebControls.HiddenField hfKeepPinned;
+        protected global::System.Web.UI.WebControls.TextBox txtKeepTitle;
+        protected global::System.Web.UI.WebControls.TextBox txtKeepContent;
+        protected global::System.Web.UI.WebControls.LinkButton btnKeepDelete;
+        protected global::System.Web.UI.WebControls.Button btnKeepSave;
     }
 }

@@ -19,6 +19,8 @@ namespace IGNITE.Student
         protected global::System.Web.UI.WebControls.DropDownList ddlFrequency;
         protected global::System.Web.UI.WebControls.Panel pnlInitialAddons;
         protected global::System.Web.UI.WebControls.TextBox txtInitialMilestone;
+        protected global::System.Web.UI.WebControls.TextBox txtInitialMilestoneDue;
         protected global::System.Web.UI.WebControls.DropDownList ddlLinkTask;
+        protected global::System.Web.UI.WebControls.CheckBox chkLinkTaskMilestone;
     }
 }

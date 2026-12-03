@@ -14,6 +14,7 @@ namespace IGNITE.Admin
         protected global::System.Web.UI.WebControls.Panel pnlFeedback;
         protected global::System.Web.UI.WebControls.Literal litFeedback;
         protected global::System.Web.UI.WebControls.Literal litTitle;
+        protected global::System.Web.UI.HtmlControls.HtmlGenericControl statusBadge;
         protected global::System.Web.UI.WebControls.Literal litStatusBadge;
         protected global::System.Web.UI.WebControls.Literal litChallengeId;
         protected global::System.Web.UI.WebControls.Literal litCreatedBy;
@@ -30,6 +31,19 @@ namespace IGNITE.Admin
         protected global::System.Web.UI.WebControls.Literal litRequirementSummary;
         protected global::System.Web.UI.WebControls.Literal litDescription;
         protected global::System.Web.UI.WebControls.Literal litDailyGoal;
+        protected global::System.Web.UI.WebControls.Literal litMilestoneCount;
+        protected global::System.Web.UI.WebControls.Panel pnlAdminMilestoneActions;
+        protected global::System.Web.UI.WebControls.Button btnSeedMilestones;
+        protected global::System.Web.UI.WebControls.Repeater rptMilestones;
+        protected global::System.Web.UI.WebControls.Panel pnlNoMilestones;
+        protected global::System.Web.UI.WebControls.HiddenField hfMilestoneId;
+        protected global::System.Web.UI.WebControls.TextBox txtMsTitle;
+        protected global::System.Web.UI.WebControls.TextBox txtMsDesc;
+        protected global::System.Web.UI.WebControls.TextBox txtMsStepOrder;
+        protected global::System.Web.UI.WebControls.TextBox txtMsTargetValue;
+        protected global::System.Web.UI.WebControls.CheckBox chkMsSyncTarget;
+        protected global::System.Web.UI.WebControls.Button btnSaveChallengeMilestone;
+        protected global::System.Web.UI.WebControls.HiddenField hdnNextMilestoneOrder;
         protected global::System.Web.UI.WebControls.Repeater rptParticipants;
         protected global::System.Web.UI.WebControls.Panel pnlNoParticipants;
     }

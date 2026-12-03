@@ -108,6 +108,7 @@
                                     CommandArgument='<%# Eval("QuestId") %>'
                                     Text="Claim Reward"
                                     CssClass="btn-claim-reward"
+                                    CausesValidation="false"
                                     Visible='<%# (bool)Eval("IsReadyToClaim") %>' />
 
                                 <asp:Button ID="btnAdvance" runat="server"
@@ -115,6 +116,7 @@
                                     CommandArgument='<%# Eval("QuestId") %>'
                                     Text='<%# Eval("ActionLabel") %>'
                                     CssClass="btn-in-progress"
+                                    CausesValidation="false"
                                     Visible='<%# (bool)Eval("CanAdvanceHere") %>' />
 
                                 <asp:HyperLink ID="lnkAction" runat="server"
@@ -190,6 +192,7 @@
                                     CommandArgument='<%# Eval("QuestId") %>'
                                     Text="Claim Reward"
                                     CssClass="btn-claim-reward"
+                                    CausesValidation="false"
                                     Visible='<%# (bool)Eval("IsReadyToClaim") %>' />
 
                                 <asp:Button ID="btnAdvance" runat="server"
@@ -197,6 +200,7 @@
                                     CommandArgument='<%# Eval("QuestId") %>'
                                     Text='<%# Eval("ActionLabel") %>'
                                     CssClass="btn-in-progress"
+                                    CausesValidation="false"
                                     Visible='<%# (bool)Eval("CanAdvanceHere") %>' />
 
                                 <asp:HyperLink ID="lnkAction" runat="server"

@@ -51,9 +51,11 @@ namespace IGNITE.Student
 
                 DataRow nr = _allHabits.NewRow();
                 nr.ItemArray = (object[])r.ItemArray.Clone();
-                bool done = DatabaseHelper.GetBool(r, "CompletedToday", false);
-                int pct = done ? 100 : (int)Math.Round(DatabaseHelper.GetDecimal(r, "TodayProgressPercentage", 0m));
-                nr["ProgressPct"] = Math.Max(0, Math.Min(100, pct));
+                nr["ProgressPct"] = GamificationHelper.ComputeTodayProgressPercent(
+                    DatabaseHelper.GetString(r, "HabitType", "Binary"),
+                    DatabaseHelper.GetBool(r, "CompletedToday", false),
+                    DatabaseHelper.GetDecimal(r, "TodayActualValue", 0m),
+                    DatabaseHelper.GetDecimal(r, "TargetValue", 1m));
                 _allHabits.Rows.Add(nr);
 
                 string catName = DatabaseHelper.GetString(r, "CategoryName", "General");
@@ -133,19 +135,9 @@ namespace IGNITE.Student
                 bool done = existing != null && existing != DBNull.Value && Convert.ToBoolean(existing);
                 if (!done)
                 {
-                    DatabaseHelper.ExecuteNonQueryStoredProcedure(
-                        "sp_Habit_LogCompletion",
-                        DatabaseHelper.CreateParam("@HabitId", habitId),
-                        DatabaseHelper.CreateParam("@UserId", userId),
-                        DatabaseHelper.CreateParam("@LogDate", DateTime.Today),
-                        DatabaseHelper.CreateParam("@IsCompleted", true),
-                        DatabaseHelper.CreateParam("@ActualValue", DBNull.Value),
-                        DatabaseHelper.CreateParam("@ProgressPercentage", 100m),
-                        DatabaseHelper.CreateParam("@XPEarned", 25));
-                    GamificationHelper.RecalculateHabitStreak(habitId, userId);
-                    GamificationHelper.AwardXP(userId, 25, "Habit", habitId, "Completed habit: " + title);
-                    GamificationHelper.UpdateQuestProgress(userId, "HabitCount", 1);
-                    GamificationHelper.SyncChallengeProgress(userId, "HabitBased", 1);
+                    GamificationHelper.LogHabitCompletion(
+                        userId, habitId, title, DateTime.Today, true,
+                        null, 100m, 25, removeLogOnRevert: true);
                 }
             }
             else if (e.CommandName == "QuickIncrement")
@@ -158,29 +150,14 @@ namespace IGNITE.Student
                     DatabaseHelper.CreateParam("@UserId", userId),
                     DatabaseHelper.CreateParam("@LogDate", DateTime.Today));
                 decimal curr = ldt.Rows.Count > 0 ? DatabaseHelper.GetDecimal(ldt.Rows[0], "ActualValue", 0m) : 0m;
-                bool wasDone = ldt.Rows.Count > 0 && DatabaseHelper.GetBool(ldt.Rows[0], "IsCompleted", false);
                 decimal step = target >= 100 ? 250m : (target >= 20 ? 5m : 1m);
                 decimal next = Math.Min(target, curr + step);
                 decimal pct = Math.Min(100m, Math.Round((next / target) * 100m, 2));
                 bool doneNow = next >= target;
 
-                DatabaseHelper.ExecuteNonQueryStoredProcedure(
-                    "sp_Habit_LogCompletion",
-                    DatabaseHelper.CreateParam("@HabitId", habitId),
-                    DatabaseHelper.CreateParam("@UserId", userId),
-                    DatabaseHelper.CreateParam("@LogDate", DateTime.Today),
-                    DatabaseHelper.CreateParam("@IsCompleted", doneNow),
-                    DatabaseHelper.CreateParam("@ActualValue", next),
-                    DatabaseHelper.CreateParam("@ProgressPercentage", pct),
-                    DatabaseHelper.CreateParam("@XPEarned", doneNow ? 30 : 0));
-
-                if (doneNow && !wasDone)
-                {
-                    GamificationHelper.RecalculateHabitStreak(habitId, userId);
-                    GamificationHelper.AwardXP(userId, 30, "Habit", habitId, "Completed habit: " + title);
-                    GamificationHelper.UpdateQuestProgress(userId, "HabitCount", 1);
-                    GamificationHelper.SyncChallengeProgress(userId, "HabitBased", 1);
-                }
+                GamificationHelper.LogHabitCompletion(
+                    userId, habitId, title, DateTime.Today, doneNow,
+                    next, pct, 30, removeLogOnRevert: false);
             }
 
             BindHub();

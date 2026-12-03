@@ -54,8 +54,11 @@ namespace IGNITE.Student
 
                 DataRow nr = todayHabits.NewRow();
                 nr.ItemArray = (object[])row.ItemArray.Clone();
-                decimal pct = DatabaseHelper.GetDecimal(row, "TodayProgressPercentage", 0m);
-                nr["ProgressPct"] = Math.Max(0, Math.Min(100, (int)Math.Round(pct)));
+                nr["ProgressPct"] = GamificationHelper.ComputeTodayProgressPercent(
+                    DatabaseHelper.GetString(row, "HabitType", "Binary"),
+                    DatabaseHelper.GetBool(row, "CompletedToday", false),
+                    DatabaseHelper.GetDecimal(row, "TodayActualValue", 0m),
+                    DatabaseHelper.GetDecimal(row, "TargetValue", 1m));
                 string cat = DatabaseHelper.GetString(row, "CategoryName", "").ToLowerInvariant();
                 nr["IconCss"] = cat.Contains("health") ? "habit-icon-water" : (cat.Contains("prod") ? "habit-icon-gym" : "habit-icon-study");
                 todayHabits.Rows.Add(nr);
@@ -88,20 +91,22 @@ namespace IGNITE.Student
             rptUpcomingTasks.DataBind();
             pnlNoTasks.Visible = upcomingDt.Rows.Count == 0;
 
-            // 4. Daily Quests & Weekly Milestone
+            // 4. Daily Quests & Weekly Milestone (reconcile entity quests for accurate display)
+            GamificationHelper.SyncAllEntityQuests(userId);
             TimeSpan toMidnight = DateTime.Today.AddDays(1) - DateTime.Now;
             litQuestReset.Text = string.Format("RESET IN {0}H", Math.Max(1, (int)Math.Ceiling(toMidnight.TotalHours)));
 
             DataTable questsDt = DatabaseHelper.ExecuteQuery(
-                @"SELECT q.QuestId, q.Title, q.Description, q.RequirementValue, q.XPReward,
+                @"SELECT q.QuestId, q.Title, q.Description, q.QuestType, q.RequirementValue, q.XPReward,
                          ISNULL(qp.CurrentProgress, 0) AS CurrentProgress,
                          ISNULL(qp.IsCompleted, 0) AS IsCompleted
                   FROM dbo.Quests q
                   LEFT JOIN dbo.QuestProgress qp ON q.QuestId = qp.QuestId AND qp.UserId = @UserId
                   WHERE q.IsActive = 1 AND q.IsPublished = 1
-                    AND (q.StartDate IS NULL OR q.StartDate <= GETDATE())
-                    AND (q.EndDate IS NULL OR q.EndDate >= GETDATE())
-                  ORDER BY ISNULL(qp.IsCompleted, 0) ASC, q.XPReward ASC",
+                    AND (q.StartDate IS NULL OR CONVERT(DATE, q.StartDate) <= CONVERT(DATE, GETDATE()))
+                    AND (q.EndDate IS NULL OR CONVERT(DATE, q.EndDate) >= CONVERT(DATE, GETDATE()))
+                  ORDER BY CASE WHEN q.QuestType = 'Management' THEN 1 ELSE 0 END ASC,
+                           ISNULL(qp.IsCompleted, 0) ASC, q.QuestId ASC",
                 DatabaseHelper.CreateParam("@UserId", userId));
 
             DataTable dailyQuests = new DataTable();
@@ -113,26 +118,35 @@ namespace IGNITE.Student
             dailyQuests.Columns.Add("ProgressPct", typeof(int));
 
             DataRow milestoneRow = null;
+            DataRow fallbackMilestone = null;
             foreach (DataRow row in questsDt.Rows)
             {
-                int target;
-                if (!int.TryParse(DatabaseHelper.GetString(row, "RequirementValue", "1"), out target) || target <= 0) target = 1;
-                int curr = (int)Math.Round(DatabaseHelper.GetDecimal(row, "CurrentProgress", 0m));
-                bool done = DatabaseHelper.GetBool(row, "IsCompleted", false);
-                int pct = done ? 100 : Math.Max(0, Math.Min(100, (int)Math.Round((curr * 100.0) / target)));
+                string qType = DatabaseHelper.GetString(row, "QuestType", "Automatic");
+                if (string.Equals(qType, "Management", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (milestoneRow == null) milestoneRow = row;
+                    continue;
+                }
 
                 if (dailyQuests.Rows.Count < 3)
                 {
+                    int target;
+                    if (!int.TryParse(DatabaseHelper.GetString(row, "RequirementValue", "1"), out target) || target <= 0) target = 1;
+                    int curr = (int)Math.Round(DatabaseHelper.GetDecimal(row, "CurrentProgress", 0m));
+                    bool done = DatabaseHelper.GetBool(row, "IsCompleted", false);
+                    int pct = done ? 100 : Math.Max(0, Math.Min(100, (int)Math.Round((curr * 100.0) / target)));
+
                     dailyQuests.Rows.Add(
                         DatabaseHelper.GetInt(row, "QuestId"),
                         DatabaseHelper.GetString(row, "Title"),
                         curr, target, done, pct);
                 }
-                else if (milestoneRow == null)
+                else if (fallbackMilestone == null)
                 {
-                    milestoneRow = row;
+                    fallbackMilestone = row;
                 }
             }
+            if (milestoneRow == null) milestoneRow = fallbackMilestone;
 
             rptDailyQuests.DataSource = dailyQuests;
             rptDailyQuests.DataBind();
@@ -212,20 +226,9 @@ namespace IGNITE.Student
 
             if (e.CommandName == "CompleteBinary")
             {
-                DatabaseHelper.ExecuteNonQueryStoredProcedure(
-                    "sp_Habit_LogCompletion",
-                    DatabaseHelper.CreateParam("@HabitId", habitId),
-                    DatabaseHelper.CreateParam("@UserId", userId),
-                    DatabaseHelper.CreateParam("@LogDate", DateTime.Today),
-                    DatabaseHelper.CreateParam("@IsCompleted", true),
-                    DatabaseHelper.CreateParam("@ActualValue", DBNull.Value),
-                    DatabaseHelper.CreateParam("@ProgressPercentage", 100m),
-                    DatabaseHelper.CreateParam("@XPEarned", 25));
-
-                GamificationHelper.RecalculateHabitStreak(habitId, userId);
-                GamificationHelper.AwardXP(userId, 25, "Habit", habitId, "Completed habit: " + DatabaseHelper.GetString(h, "Title"));
-                GamificationHelper.UpdateQuestProgress(userId, "HabitCount", 1);
-                GamificationHelper.SyncChallengeProgress(userId, "HabitBased", 1);
+                GamificationHelper.LogHabitCompletion(
+                    userId, habitId, DatabaseHelper.GetString(h, "Title"), DateTime.Today, true,
+                    null, 100m, 25, removeLogOnRevert: true);
             }
             else if (e.CommandName == "IncrementHabit")
             {
@@ -244,23 +247,9 @@ namespace IGNITE.Student
                 decimal pct = Math.Min(100m, Math.Round((nextVal / target) * 100m, 2));
                 bool isCompleted = nextVal >= target;
 
-                DatabaseHelper.ExecuteNonQueryStoredProcedure(
-                    "sp_Habit_LogCompletion",
-                    DatabaseHelper.CreateParam("@HabitId", habitId),
-                    DatabaseHelper.CreateParam("@UserId", userId),
-                    DatabaseHelper.CreateParam("@LogDate", DateTime.Today),
-                    DatabaseHelper.CreateParam("@IsCompleted", isCompleted),
-                    DatabaseHelper.CreateParam("@ActualValue", nextVal),
-                    DatabaseHelper.CreateParam("@ProgressPercentage", pct),
-                    DatabaseHelper.CreateParam("@XPEarned", isCompleted ? 30 : 0));
-
-                if (isCompleted)
-                {
-                    GamificationHelper.RecalculateHabitStreak(habitId, userId);
-                    GamificationHelper.AwardXP(userId, 30, "Habit", habitId, "Completed habit: " + DatabaseHelper.GetString(h, "Title"));
-                    GamificationHelper.UpdateQuestProgress(userId, "HabitCount", 1);
-                    GamificationHelper.SyncChallengeProgress(userId, "HabitBased", 1);
-                }
+                GamificationHelper.LogHabitCompletion(
+                    userId, habitId, DatabaseHelper.GetString(h, "Title"), DateTime.Today, isCompleted,
+                    nextVal, pct, 30, removeLogOnRevert: false);
             }
 
             BindDashboard();
@@ -278,31 +267,7 @@ namespace IGNITE.Student
             int taskId;
             if (!int.TryParse(e.CommandArgument.ToString(), out taskId)) return;
 
-            DataTable dt = DatabaseHelper.ExecuteQuery(
-                "SELECT Title, Status, DueDate, XPReward FROM dbo.Tasks WHERE TaskId = @TaskId AND UserId = @UserId",
-                DatabaseHelper.CreateParam("@TaskId", taskId),
-                DatabaseHelper.CreateParam("@UserId", userId));
-
-            if (dt.Rows.Count == 0) return;
-            DataRow t = dt.Rows[0];
-            if (string.Equals(DatabaseHelper.GetString(t, "Status"), "Completed", StringComparison.OrdinalIgnoreCase)) return;
-
-            DateTime? dueDate = DatabaseHelper.GetNullableDateTime(t, "DueDate");
-            bool isOverdue = string.Equals(DatabaseHelper.GetString(t, "Status"), "Overdue", StringComparison.OrdinalIgnoreCase) ||
-                             (dueDate.HasValue && dueDate.Value < DateTime.Now);
-            int baseXP = DatabaseHelper.GetInt(t, "XPReward", 25);
-            int overduePct = GamificationHelper.GetSettingInt("OverdueTaskXPPercent", 50);
-            int earnedXP = isOverdue ? Math.Max(1, (int)Math.Round(baseXP * (overduePct / 100.0))) : baseXP;
-
-            DatabaseHelper.ExecuteNonQueryStoredProcedure(
-                "sp_Task_Complete",
-                DatabaseHelper.CreateParam("@TaskId", taskId),
-                DatabaseHelper.CreateParam("@UserId", userId));
-
-            GamificationHelper.AwardXP(userId, earnedXP, "Task", taskId,
-                (isOverdue ? "Completed overdue task: " : "Completed task: ") + DatabaseHelper.GetString(t, "Title"));
-            GamificationHelper.UpdateQuestProgress(userId, "TaskBased", 1);
-            GamificationHelper.SyncChallengeProgress(userId, "CountBased", 1);
+            GamificationHelper.SetTaskCompletion(userId, taskId, markCompleted: true);
 
             BindDashboard();
             (Master as StudentMaster)?.RefreshHeaderState();

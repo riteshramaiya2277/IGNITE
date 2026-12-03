@@ -8,6 +8,7 @@ namespace IGNITE.Student
         protected global::System.Web.UI.HtmlControls.HtmlGenericControl lblTaskTitle;
         protected global::System.Web.UI.HtmlControls.HtmlGenericControl lblDueDate;
         protected global::System.Web.UI.HtmlControls.HtmlGenericControl lblPriority;
+        protected global::System.Web.UI.WebControls.Literal litXpLabel;
         protected global::System.Web.UI.HtmlControls.HtmlGenericControl lblPotentialXP;
         protected global::System.Web.UI.HtmlControls.HtmlGenericControl lblTaskDesc;
         protected global::System.Web.UI.WebControls.Repeater rptChecklist;
@@ -18,6 +19,7 @@ namespace IGNITE.Student
         protected global::System.Web.UI.HtmlControls.HtmlGenericControl goalProgressFill;
         protected global::System.Web.UI.HtmlControls.HtmlGenericControl lblGoalPct;
         protected global::System.Web.UI.WebControls.Button btnMarkComplete;
+        protected global::System.Web.UI.WebControls.Button btnReopenTask;
         protected global::System.Web.UI.WebControls.Button btnArchiveTask;
         protected global::System.Web.UI.WebControls.Literal litSidebarStatus;
         protected global::System.Web.UI.WebControls.Literal litChecklistProgress;
@@ -28,6 +30,9 @@ namespace IGNITE.Student
         protected global::System.Web.UI.WebControls.DropDownList ddlEditPriority;
         protected global::System.Web.UI.WebControls.DropDownList ddlEditCategory;
         protected global::System.Web.UI.WebControls.DropDownList ddlEditStatus;
+        protected global::System.Web.UI.WebControls.Literal litModalFixedXP;
+        protected global::System.Web.UI.WebControls.Panel pnlEditMilestoneToggle;
+        protected global::System.Web.UI.WebControls.CheckBox chkEditIsMilestone;
         protected global::System.Web.UI.WebControls.Button btnSaveEditTask;
         protected global::System.Web.UI.WebControls.TextBox txtSubtaskNote;
         protected global::System.Web.UI.WebControls.Button btnAddSubtask;

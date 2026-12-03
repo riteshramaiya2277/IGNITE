@@ -1,7 +1,7 @@
 <%@ Page Title="Tasks — IGNITE" Language="C#" MasterPageFile="~/Student/StudentMaster.master" AutoEventWireup="true" CodeBehind="Tasks.aspx.cs" Inherits="IGNITE.Student.Tasks" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
-    <link href="<%= ResolveUrl("~/Content/tasks.css") %>" rel="stylesheet" type="text/css" />
+    <link href="<%= ResolveUrl("~/Content/tasks.css?v=2026120303") %>" rel="stylesheet" type="text/css" />
     <style>
         .tasks-toast {
             position: fixed; bottom: 24px; right: 24px; background: #18181B; color: #fff;
@@ -52,7 +52,7 @@
             <div class="tasks-list-column">
                 <asp:Repeater ID="rptTasks" runat="server" OnItemCommand="rptTasks_ItemCommand">
                     <ItemTemplate>
-                        <div class="task-card" style="cursor:pointer;" onclick="if(!event.target.closest('button,a')) window.location.href='TaskDetail.aspx?taskId=<%# Eval("TaskId") %>';">
+                        <div class='<%# Eval("Status").ToString() == "Completed" ? "task-card is-completed" : "task-card" %>' style="cursor:pointer;" onclick="if(!event.target.closest('button,a')) window.location.href='TaskDetail.aspx?taskId=<%# Eval("TaskId") %>';">
                             <div class="task-card-header">
                                 <div class="task-title-group">
                                     <h2 class="task-title"><%# Server.HtmlEncode(Eval("Title").ToString()) %></h2>
@@ -61,9 +61,14 @@
                                 <div class="task-card-actions">
                                     <span class='<%# GetStatusCss(Eval("Status").ToString()) %>'><%# FormatStatusLabel(Eval("Status").ToString()) %></span>
                                     <button type="button" class="btn-task-edit-trigger" title="Edit Task"
-                                        onclick='event.stopPropagation(); openEditTaskModal("<%# Eval("TaskId") %>", "<%# System.Web.HttpUtility.JavaScriptStringEncode(Eval("Title").ToString()) %>", "<%# Eval("CategoryId") %>", "<%# Eval("Priority") %>", "<%# Eval("Status") %>", "<%# System.Web.HttpUtility.JavaScriptStringEncode(Eval("Description").ToString()) %>", "<%# Eval("DueDate") != DBNull.Value ? Convert.ToDateTime(Eval("DueDate")).ToString("yyyy-MM-dd") : "" %>", "<%# Eval("GoalId") %>")'>
+                                        onclick='event.stopPropagation(); openEditTaskModal("<%# Eval("TaskId") %>", "<%# System.Web.HttpUtility.JavaScriptStringEncode(Eval("Title").ToString()) %>", "<%# Eval("CategoryId") %>", "<%# Eval("Priority") %>", "<%# Eval("Status") %>", "<%# System.Web.HttpUtility.JavaScriptStringEncode(Eval("Description").ToString()) %>", "<%# Eval("DueDate") != DBNull.Value ? Convert.ToDateTime(Eval("DueDate")).ToString("yyyy-MM-dd") : "" %>", "<%# Eval("GoalId") %>", "<%# Eval("XPReward") %>", "<%# Convert.ToBoolean(Eval("IsMilestone")) ? "1" : "0" %>")'>
                                         &#9998;
                                     </button>
+                                    <asp:LinkButton ID="btnQuickRemove" runat="server" CommandName="ArchiveTask" CommandArgument='<%# Eval("TaskId") %>'
+                                        CausesValidation="false" CssClass="btn-task-remove-trigger" ToolTip="Remove Task"
+                                        OnClientClick="event.stopPropagation(); return confirm('Remove this task? Any XP earned from this task will be deducted.');">
+                                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                    </asp:LinkButton>
                                 </div>
                             </div>
                             <p class="task-description"><%# Server.HtmlEncode(Eval("Description").ToString()) %></p>
@@ -82,13 +87,18 @@
                                     </asp:PlaceHolder>
                                 </div>
                                 <div style="display:flex; align-items:center; gap:8px;">
-                                    <span class='<%# Eval("Status").ToString() == "Overdue" ? "badge-xp-reward badge-xp-reduced" : "badge-xp-reward badge-xp-full" %>'>
-                                        <%# Eval("Status").ToString() == "Overdue" ? "Reduced XP (" + GetReducedXP(Eval("XPReward")) + " XP)" : "+" + Eval("XPReward") + " XP" %>
+                                    <span class='<%# Eval("Status").ToString() == "Completed" ? "badge-xp-reward badge-xp-earned" : (Eval("Status").ToString() == "Overdue" ? "badge-xp-reward badge-xp-reduced" : "badge-xp-reward badge-xp-full") %>'>
+                                        <%# Eval("Status").ToString() == "Completed" ? "Earned (" + Eval("XPReward") + " XP)" : (Eval("Status").ToString() == "Overdue" ? "Reduced XP (" + GetReducedXP(Eval("XPReward")) + " XP)" : "+" + Eval("XPReward") + " XP") %>
                                     </span>
                                     <asp:LinkButton ID="btnQuickComplete" runat="server" CommandName="CompleteTask" CommandArgument='<%# Eval("TaskId") %>'
                                         CausesValidation="false" Visible='<%# Eval("Status").ToString() != "Completed" %>'
-                                        style="padding:6px 12px; border-radius:8px; background:#10B981; color:#fff; font-size:0.78rem; font-weight:700; text-decoration:none;">
+                                        CssClass="btn-task-complete-pill">
                                         Complete
+                                    </asp:LinkButton>
+                                    <asp:LinkButton ID="btnQuickReopen" runat="server" CommandName="ReopenTask" CommandArgument='<%# Eval("TaskId") %>'
+                                        CausesValidation="false" Visible='<%# Eval("Status").ToString() == "Completed" %>'
+                                        CssClass="btn-task-reopen-pill">
+                                        Reopen
                                     </asp:LinkButton>
                                 </div>
                             </div>
@@ -104,14 +114,23 @@
             <!-- Right Column: Rewards Tracker & Student Insights -->
             <div class="tasks-sidebar-column">
                 <div class="rewards-tracker-card">
-                    <h3 class="sidebar-card-title">Rewards Tracker</h3>
-                    <p class="sidebar-card-sub">Keep completing tasks on time to earn full XP rewards.</p>
-                    <div class="rewards-progress-row">
-                        <span>Tasks Completed</span>
-                        <strong><asp:Literal ID="litTasksCompletedRatio" runat="server">0 / 0</asp:Literal></strong>
+                    <div class="rewards-card-head">
+                        <span class="rewards-icon-badge" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                            </svg>
+                        </span>
+                        <h3 class="sidebar-card-title">Rewards Tracker</h3>
                     </div>
-                    <div class="rewards-progress-track">
-                        <div id="barRewardsFill" runat="server" class="rewards-progress-fill" style="width:0%;"></div>
+                    <p class="sidebar-card-sub">Keep completing tasks on time to earn full XP rewards.</p>
+                    <div class="rewards-progress-panel">
+                        <div class="rewards-progress-row">
+                            <span>Tasks Completed</span>
+                            <strong><asp:Literal ID="litTasksCompletedRatio" runat="server">0 / 0</asp:Literal></strong>
+                        </div>
+                        <div class="rewards-progress-track">
+                            <div id="barRewardsFill" runat="server" class="rewards-progress-fill" style="width:0%;"></div>
+                        </div>
                     </div>
                     <div class="rewards-xp-footer">
                         <span>Task XP Earned</span>
@@ -174,14 +193,18 @@
                         <asp:TextBox ID="txtNewDueDate" runat="server" CssClass="modal-input" TextMode="Date" />
                     </div>
                     <div class="modal-field-group">
-                        <label class="modal-field-label">XP Reward</label>
-                        <asp:TextBox ID="txtNewXP" runat="server" CssClass="modal-input" TextMode="Number" Text="50" />
+                        <label class="modal-field-label">XP Reward (Auto-Assigned)</label>
+                        <div id="newTaskXpPreview" class="modal-input" style="background:#F5F2EC; color:#57534E; font-weight:700; display:flex; align-items:center;">25 XP (Medium Priority)</div>
                     </div>
                 </div>
                 <div class="modal-field-group">
                     <label class="modal-field-label">Link to Goal (Optional)</label>
                     <asp:DropDownList ID="ddlNewGoal" runat="server" CssClass="modal-input" />
                 </div>
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; font-weight:600; color:#44403C; cursor:pointer;">
+                    <asp:CheckBox ID="chkNewIsMilestone" runat="server" />
+                    <span>Count as Major Goal Milestone (when linked to a goal)</span>
+                </label>
             </div>
             <div class="task-modal-footer">
                 <button type="button" class="btn-modal-cancel" onclick="closeQuickCreateModal()">Cancel</button>
@@ -235,10 +258,20 @@
                         </asp:DropDownList>
                     </div>
                 </div>
-                <div class="modal-field-group">
-                    <label class="modal-field-label">Linked Goal</label>
-                    <asp:DropDownList ID="ddlEditGoal" runat="server" CssClass="modal-input" />
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="modal-field-group">
+                        <label class="modal-field-label">Linked Goal</label>
+                        <asp:DropDownList ID="ddlEditGoal" runat="server" CssClass="modal-input" />
+                    </div>
+                    <div class="modal-field-group">
+                        <label class="modal-field-label">XP Reward (System Locked)</label>
+                        <div id="editTaskXpReadonly" class="modal-input" style="background:#F5F2EC; color:#57534E; font-weight:700; display:flex; align-items:center;">25 XP</div>
+                    </div>
                 </div>
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; font-weight:600; color:#44403C; cursor:pointer;">
+                    <asp:CheckBox ID="chkEditIsMilestone" runat="server" />
+                    <span>Count as Major Goal Milestone (when linked to a goal)</span>
+                </label>
             </div>
             <div class="task-modal-footer">
                 <button type="button" class="btn-modal-cancel" onclick="closeEditTaskModal()">Cancel</button>
@@ -252,7 +285,23 @@
 
 <asp:Content ID="Content4" ContentPlaceHolderID="ScriptsContent" runat="server">
     <script type="text/javascript">
+        function updateNewTaskXpPreview() {
+            var p = document.getElementById('<%= ddlNewPriority.ClientID %>');
+            var el = document.getElementById('newTaskXpPreview');
+            if (!p || !el) return;
+            var val = p.value || 'Medium';
+            var xp = val === 'High' ? 50 : (val === 'Low' ? 15 : 25);
+            el.innerText = xp + ' XP (' + val + ' Priority)';
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            var p = document.getElementById('<%= ddlNewPriority.ClientID %>');
+            if (p) {
+                p.addEventListener('change', updateNewTaskXpPreview);
+                updateNewTaskXpPreview();
+            }
+        });
         function openQuickCreateModal() {
+            updateNewTaskXpPreview();
             var m = document.getElementById('quickCreateModal');
             if (m) { m.style.display = 'flex'; m.classList.add('open'); }
         }
@@ -260,15 +309,18 @@
             var m = document.getElementById('quickCreateModal');
             if (m) { m.style.display = 'none'; m.classList.remove('open'); }
         }
-        function openEditTaskModal(id, title, catId, priority, status, desc, dueDate, goalId) {
+        function openEditTaskModal(id, title, catId, priority, status, desc, dueDate, goalId, xpReward, isMilestone) {
             document.getElementById('<%= hfEditTaskId.ClientID %>').value = id;
             document.getElementById('<%= txtEditTitle.ClientID %>').value = title || '';
             document.getElementById('<%= txtEditDesc.ClientID %>').value = desc || '';
             document.getElementById('<%= txtEditDueDate.ClientID %>').value = dueDate || '';
+            var xpBox = document.getElementById('editTaskXpReadonly');
+            if (xpBox) xpBox.innerText = (xpReward || '25') + ' XP (Locked)';
             var c = document.getElementById('<%= ddlEditCategory.ClientID %>'); if (c && catId) c.value = catId;
             var p = document.getElementById('<%= ddlEditPriority.ClientID %>'); if (p && priority) p.value = priority;
             var s = document.getElementById('<%= ddlEditStatus.ClientID %>'); if (s && status) s.value = (status === 'Overdue' ? 'Pending' : status);
             var g = document.getElementById('<%= ddlEditGoal.ClientID %>'); if (g) g.value = goalId || '';
+            var ms = document.getElementById('<%= chkEditIsMilestone.ClientID %>'); if (ms) ms.checked = (isMilestone === '1' || isMilestone === 'true');
             var m = document.getElementById('editTaskModal');
             if (m) { m.style.display = 'flex'; m.classList.add('open'); }
         }

@@ -27,5 +27,6 @@ namespace IGNITE.Admin
         protected global::System.Web.UI.WebControls.TextBox txtDailyGoal;
         protected global::System.Web.UI.WebControls.TextBox txtRequirementValue;
         protected global::System.Web.UI.WebControls.TextBox txtThreshold;
+        protected global::System.Web.UI.WebControls.HiddenField hdnCustomMilestonesJson;
     }
 }

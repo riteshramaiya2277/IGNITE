@@ -116,8 +116,11 @@ namespace IGNITE.Student
                     DataRow nr = activeDt.NewRow();
                     nr.ItemArray = (object[])row.ItemArray.Clone();
                     bool doneToday = DatabaseHelper.GetBool(row, "CompletedToday", false);
-                    int pct = doneToday ? 100 : (int)Math.Round(DatabaseHelper.GetDecimal(row, "TodayProgressPercentage", 0m));
-                    nr["ProgressPct"] = Math.Max(0, Math.Min(100, pct));
+                    int pct = GamificationHelper.ComputeTodayProgressPercent(
+                        DatabaseHelper.GetString(row, "HabitType", "Binary"), doneToday,
+                        DatabaseHelper.GetDecimal(row, "TodayActualValue", 0m),
+                        DatabaseHelper.GetDecimal(row, "TargetValue", 1m));
+                    nr["ProgressPct"] = pct;
                     activeDt.Rows.Add(nr);
                 }
             }
@@ -136,6 +139,8 @@ namespace IGNITE.Student
                 @"SELECT ISNULL(SUM(q.XPReward), 0)
                   FROM dbo.Quests q
                   WHERE q.IsActive = 1 AND q.IsPublished = 1
+                    AND (q.StartDate IS NULL OR CONVERT(DATE, q.StartDate) <= CONVERT(DATE, GETDATE()))
+                    AND (q.EndDate IS NULL OR CONVERT(DATE, q.EndDate) >= CONVERT(DATE, GETDATE()))
                     AND NOT EXISTS (SELECT 1 FROM dbo.QuestProgress qp WHERE qp.QuestId = q.QuestId AND qp.UserId = @UserId AND qp.IsCompleted = 1)",
                 DatabaseHelper.CreateParam("@UserId", userId));
             int questXp = questXpObj != null && questXpObj != DBNull.Value ? Convert.ToInt32(questXpObj) : 0;
@@ -226,33 +231,19 @@ namespace IGNITE.Student
                         DatabaseHelper.CreateParam("@LogDate", DateTime.Today));
 
                     bool currentlyDone = existingDone != null && existingDone != DBNull.Value && Convert.ToBoolean(existingDone);
-                    if (!currentlyDone)
-                    {
-                        DatabaseHelper.ExecuteNonQueryStoredProcedure(
-                            "sp_Habit_LogCompletion",
-                            DatabaseHelper.CreateParam("@HabitId", habitId),
-                            DatabaseHelper.CreateParam("@UserId", userId),
-                            DatabaseHelper.CreateParam("@LogDate", DateTime.Today),
-                            DatabaseHelper.CreateParam("@IsCompleted", true),
-                            DatabaseHelper.CreateParam("@ActualValue", DBNull.Value),
-                            DatabaseHelper.CreateParam("@ProgressPercentage", 100m),
-                            DatabaseHelper.CreateParam("@XPEarned", 25));
+                    bool willComplete = !currentlyDone;
 
-                        GamificationHelper.RecalculateHabitStreak(habitId, userId);
-                        GamificationHelper.AwardXP(userId, 25, "Habit", habitId, "Completed habit: " + title);
-                        GamificationHelper.UpdateQuestProgress(userId, "HabitCount", 1);
-                        GamificationHelper.SyncChallengeProgress(userId, "HabitBased", 1);
-                        ShowToast("Completed \"" + title + "\"! +25 XP earned.");
+                    int binaryDelta = GamificationHelper.LogHabitCompletion(
+                        userId, habitId, title, DateTime.Today, willComplete,
+                        null, willComplete ? 100m : 0m, 25, removeLogOnRevert: true);
+
+                    if (willComplete)
+                    {
+                        ShowToast("Completed \"" + title + "\"! +" + binaryDelta + " XP earned.");
                     }
                     else
                     {
-                        DatabaseHelper.ExecuteNonQuery(
-                            "UPDATE dbo.HabitLogs SET IsCompleted = 0, ProgressPercentage = 0 WHERE HabitId = @HabitId AND UserId = @UserId AND LogDate = @LogDate",
-                            DatabaseHelper.CreateParam("@HabitId", habitId),
-                            DatabaseHelper.CreateParam("@UserId", userId),
-                            DatabaseHelper.CreateParam("@LogDate", DateTime.Today));
-                        GamificationHelper.RecalculateHabitStreak(habitId, userId);
-                        ShowToast("Habit marked incomplete for today.");
+                        ShowToast("Habit reverted. History cleared and XP restored.");
                     }
                     break;
 
@@ -265,11 +256,6 @@ namespace IGNITE.Student
 
                     decimal target = DatabaseHelper.GetDecimal(h, "TargetValue", 1m);
                     if (target <= 0) target = 1m;
-                    object currObj = DatabaseHelper.ExecuteScalar(
-                        "SELECT ActualValue, IsCompleted FROM dbo.HabitLogs WHERE HabitId = @HabitId AND UserId = @UserId AND LogDate = @LogDate",
-                        DatabaseHelper.CreateParam("@HabitId", habitId),
-                        DatabaseHelper.CreateParam("@UserId", userId),
-                        DatabaseHelper.CreateParam("@LogDate", DateTime.Today));
 
                     DataTable logRowDt = DatabaseHelper.ExecuteQuery(
                         "SELECT ActualValue, IsCompleted FROM dbo.HabitLogs WHERE HabitId = @HabitId AND UserId = @UserId AND LogDate = @LogDate",
@@ -278,30 +264,19 @@ namespace IGNITE.Student
                         DatabaseHelper.CreateParam("@LogDate", DateTime.Today));
 
                     decimal currVal = logRowDt.Rows.Count > 0 ? DatabaseHelper.GetDecimal(logRowDt.Rows[0], "ActualValue", 0m) : 0m;
-                    bool alreadyDone = logRowDt.Rows.Count > 0 && DatabaseHelper.GetBool(logRowDt.Rows[0], "IsCompleted", false);
 
                     decimal step = target >= 100 ? 250m : (target >= 20 ? 5m : 1m);
                     decimal nextVal = Math.Min(target, currVal + step);
                     decimal pct = Math.Min(100m, Math.Round((nextVal / target) * 100m, 2));
                     bool completedNow = nextVal >= target;
 
-                    DatabaseHelper.ExecuteNonQueryStoredProcedure(
-                        "sp_Habit_LogCompletion",
-                        DatabaseHelper.CreateParam("@HabitId", habitId),
-                        DatabaseHelper.CreateParam("@UserId", userId),
-                        DatabaseHelper.CreateParam("@LogDate", DateTime.Today),
-                        DatabaseHelper.CreateParam("@IsCompleted", completedNow),
-                        DatabaseHelper.CreateParam("@ActualValue", nextVal),
-                        DatabaseHelper.CreateParam("@ProgressPercentage", pct),
-                        DatabaseHelper.CreateParam("@XPEarned", completedNow ? 30 : 0));
+                    int measurableDelta = GamificationHelper.LogHabitCompletion(
+                        userId, habitId, title, DateTime.Today, completedNow,
+                        nextVal, pct, 30, removeLogOnRevert: false);
 
-                    if (completedNow && !alreadyDone)
+                    if (measurableDelta > 0)
                     {
-                        GamificationHelper.RecalculateHabitStreak(habitId, userId);
-                        GamificationHelper.AwardXP(userId, 30, "Habit", habitId, "Completed habit: " + title);
-                        GamificationHelper.UpdateQuestProgress(userId, "HabitCount", 1);
-                        GamificationHelper.SyncChallengeProgress(userId, "HabitBased", 1);
-                        ShowToast("Target reached for \"" + title + "\"! +30 XP earned.");
+                        ShowToast("Target reached for \"" + title + "\"! +" + measurableDelta + " XP earned.");
                     }
                     else
                     {

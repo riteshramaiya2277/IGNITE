@@ -21,8 +21,8 @@ namespace IGNITE.Student
         protected global::System.Web.UI.WebControls.DropDownList ddlNewCategory;
         protected global::System.Web.UI.WebControls.DropDownList ddlNewPriority;
         protected global::System.Web.UI.WebControls.TextBox txtNewDueDate;
-        protected global::System.Web.UI.WebControls.TextBox txtNewXP;
         protected global::System.Web.UI.WebControls.DropDownList ddlNewGoal;
+        protected global::System.Web.UI.WebControls.CheckBox chkNewIsMilestone;
         protected global::System.Web.UI.WebControls.Button btnSaveNewTask;
         protected global::System.Web.UI.WebControls.HiddenField hfEditTaskId;
         protected global::System.Web.UI.WebControls.TextBox txtEditTitle;
@@ -32,6 +32,7 @@ namespace IGNITE.Student
         protected global::System.Web.UI.WebControls.TextBox txtEditDueDate;
         protected global::System.Web.UI.WebControls.DropDownList ddlEditStatus;
         protected global::System.Web.UI.WebControls.DropDownList ddlEditGoal;
+        protected global::System.Web.UI.WebControls.CheckBox chkEditIsMilestone;
         protected global::System.Web.UI.WebControls.Button btnSaveEditTask;
     }
 }

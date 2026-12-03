@@ -1,7 +1,6 @@
 using System;
 using System.Data;
 using System.Data.SqlClient;
-using System.IO;
 using System.Web;
 using System.Web.UI;
 using IGNITE.Helpers;
@@ -42,8 +41,6 @@ namespace IGNITE.AuthOnboarding
 
             try
             {
-                string avatarUrl = SaveUploadedAvatar(userId);
-
                 if (string.IsNullOrWhiteSpace(fullName))
                 {
                     fullName = FullNameValue == "Guest" ? "Student" : FullNameValue;
@@ -54,14 +51,12 @@ namespace IGNITE.AuthOnboarding
                       SET FullName = @FullName,
                           Course = CASE WHEN @Course <> '' THEN @Course ELSE Course END,
                           PreferredCategories = @PreferredCategories,
-                          AvatarUrl = ISNULL(@AvatarUrl, AvatarUrl),
                           ProfileComplete = 1,
                           UpdatedAt = GETDATE()
                       WHERE UserId = @UserId",
                     DatabaseHelper.CreateParam("@FullName", fullName),
                     DatabaseHelper.CreateParam("@Course", major),
                     DatabaseHelper.CreateParam("@PreferredCategories", preferredCategories),
-                    DatabaseHelper.CreateParam("@AvatarUrl", avatarUrl),
                     DatabaseHelper.CreateParam("@UserId", userId));
 
                 int? defaultCategoryId = ResolveCategoryId(validCategories);
@@ -131,27 +126,6 @@ namespace IGNITE.AuthOnboarding
                 System.Diagnostics.Trace.TraceError("Onboarding save error: {0}", ex);
                 StatusMessage = "Unable to save onboarding details right now. Please try again.";
             }
-        }
-
-        private string SaveUploadedAvatar(int userId)
-        {
-            HttpPostedFile file = Request.Files["profilePhoto"];
-            if (file == null || file.ContentLength <= 0) return null;
-
-            if (file.ContentLength > 2 * 1024 * 1024) return null; // 2 MB limit
-            string ext = Path.GetExtension(file.FileName)?.ToLowerInvariant() ?? string.Empty;
-            if (ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp") return null;
-
-            string uploadDir = Server.MapPath("~/assets/avatars");
-            if (!Directory.Exists(uploadDir))
-            {
-                Directory.CreateDirectory(uploadDir);
-            }
-
-            string fileName = string.Format("user_{0}_{1}{2}", userId, DateTime.UtcNow.Ticks, ext);
-            string fullPath = Path.Combine(uploadDir, fileName);
-            file.SaveAs(fullPath);
-            return "~/assets/avatars/" + fileName;
         }
 
         private static int? ResolveCategoryId(string[] selectedCategories)

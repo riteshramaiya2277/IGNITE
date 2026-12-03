@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using IGNITE.Helpers;
@@ -8,6 +10,8 @@ namespace IGNITE.Admin
 {
     public partial class EditChallenge : Page
     {
+        protected bool CanEditMilestones { get; private set; }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             AuthHelper.RequireManagement(this);
@@ -81,6 +85,121 @@ namespace IGNITE.Admin
             {
                 ddlAchievement.SelectedValue = achId.Value.ToString();
             }
+
+            BindEditMilestones(challengeId);
+        }
+
+        private void BindEditMilestones(int challengeId)
+        {
+            CanEditMilestones = GamificationHelper.IsAdminCreatedChallenge(challengeId);
+            pnlEditMsActions.Visible = CanEditMilestones;
+
+            DataTable msDt = GamificationHelper.GetChallengeMilestones(challengeId);
+            var list = new List<object>();
+            foreach (DataRow mr in msDt.Rows)
+            {
+                decimal? tv = (mr.Table.Columns.Contains("TargetValue") && mr["TargetValue"] != DBNull.Value)
+                    ? (decimal?)DatabaseHelper.GetDecimal(mr, "TargetValue")
+                    : null;
+                int order = DatabaseHelper.GetInt(mr, "StepOrder", 1);
+                list.Add(new
+                {
+                    MilestoneId = DatabaseHelper.GetInt(mr, "MilestoneId"),
+                    StepOrder = order,
+                    Title = DatabaseHelper.GetString(mr, "Title"),
+                    Description = DatabaseHelper.GetString(mr, "Description"),
+                    TargetDisplay = tv.HasValue ? tv.Value.ToString("0.##", CultureInfo.InvariantCulture) : order.ToString(CultureInfo.InvariantCulture),
+                    TargetRaw = tv.HasValue ? tv.Value.ToString("0.##", CultureInfo.InvariantCulture) : order.ToString(CultureInfo.InvariantCulture)
+                });
+            }
+            rptEditMilestones.DataSource = list;
+            rptEditMilestones.DataBind();
+            litEditMsCount.Text = list.Count.ToString();
+            hdnNextEditMsOrder.Value = (list.Count + 1).ToString(CultureInfo.InvariantCulture);
+            pnlNoEditMilestones.Visible = list.Count == 0;
+            btnSeedEditMilestones.Visible = CanEditMilestones && list.Count == 0;
+        }
+
+        protected void btnSeedEditMilestones_Click(object sender, EventArgs e)
+        {
+            int challengeId;
+            if (!int.TryParse(hdnChallengeId.Value, out challengeId) || challengeId <= 0) return;
+            GamificationHelper.SeedDefaultChallengeMilestones(challengeId);
+            BindEditMilestones(challengeId);
+            ShowSuccess("Default milestones loaded! You can now customize any milestone below.");
+        }
+
+        protected void btnSaveEditMilestone_Click(object sender, EventArgs e)
+        {
+            int challengeId;
+            if (!int.TryParse(hdnChallengeId.Value, out challengeId) || challengeId <= 0) return;
+            if (!GamificationHelper.IsAdminCreatedChallenge(challengeId)) return;
+
+            string msTitle = (txtEditMsTitle.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(msTitle))
+            {
+                ShowError("Please enter a milestone title.");
+                BindEditMilestones(challengeId);
+                return;
+            }
+
+            int msId = 0;
+            int.TryParse(hfEditMsId.Value, out msId);
+
+            int stepOrder = 1;
+            if (!int.TryParse(txtEditMsOrder.Text, out stepOrder) || stepOrder <= 0) stepOrder = 1;
+
+            decimal parsedTarget;
+            decimal? targetVal = decimal.TryParse(txtEditMsTarget.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out parsedTarget) && parsedTarget > 0m
+                ? (decimal?)parsedTarget
+                : null;
+
+            GamificationHelper.SaveChallengeMilestone(
+                challengeId,
+                msId > 0 ? (int?)msId : null,
+                stepOrder,
+                msTitle,
+                txtEditMsDesc.Text,
+                targetVal,
+                chkEditMsSyncTarget.Checked);
+
+            if (chkEditMsSyncTarget.Checked)
+            {
+                object rv = DatabaseHelper.ExecuteScalar(
+                    "SELECT RequirementValue FROM dbo.Challenges WHERE ChallengeId = @ChallengeId",
+                    DatabaseHelper.CreateParam("@ChallengeId", challengeId));
+                if (rv != null && rv != DBNull.Value) txtRequirementValue.Text = rv.ToString();
+            }
+
+            BindEditMilestones(challengeId);
+            ShowSuccess(msId > 0 ? "Challenge milestone updated." : "Challenge milestone added.");
+        }
+
+        protected void rptEditMilestones_ItemCommand(object source, RepeaterCommandEventArgs e)
+        {
+            int challengeId;
+            if (!int.TryParse(hdnChallengeId.Value, out challengeId) || challengeId <= 0) return;
+            if (!GamificationHelper.IsAdminCreatedChallenge(challengeId)) return;
+
+            int msId;
+            if (!int.TryParse(e.CommandArgument.ToString(), out msId) || msId <= 0) return;
+
+            if (e.CommandName == "DeleteMilestone")
+            {
+                GamificationHelper.DeleteChallengeMilestone(challengeId, msId, syncChallengeTargetSteps: false);
+                ShowSuccess("Challenge milestone deleted.");
+            }
+            else if (e.CommandName == "MoveUp")
+            {
+                GamificationHelper.MoveChallengeMilestone(challengeId, msId, -1);
+                ShowSuccess("Milestone order updated.");
+            }
+            else if (e.CommandName == "MoveDown")
+            {
+                GamificationHelper.MoveChallengeMilestone(challengeId, msId, 1);
+                ShowSuccess("Milestone order updated.");
+            }
+            BindEditMilestones(challengeId);
         }
 
         protected void btnSaveDraft_Click(object sender, EventArgs e)
@@ -172,8 +291,16 @@ namespace IGNITE.Admin
 
         private void ShowError(string message)
         {
+            pnlSuccess.Visible = false;
             pnlError.Visible = true;
             litError.Text = Server.HtmlEncode(message);
+        }
+
+        private void ShowSuccess(string message)
+        {
+            pnlError.Visible = false;
+            pnlSuccess.Visible = true;
+            litSuccess.Text = Server.HtmlEncode(message);
         }
     }
 }

@@ -129,6 +129,173 @@
     align-items: start;
 }
 
+.tasks-sidebar-column {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+}
+
+.rewards-tracker-card,
+.student-insights-card {
+    position: relative;
+    border-radius: 20px;
+    padding: 24px 26px;
+    border: 1px solid #DDD6CB;
+    box-sizing: border-box;
+}
+
+.rewards-tracker-card {
+    background: #FFFFFF;
+    box-shadow: 0 10px 26px rgba(24, 24, 27, 0.05);
+    overflow: hidden;
+}
+
+.rewards-tracker-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: linear-gradient(90deg, #F59E0B 0%, #DF6A74 100%);
+}
+
+.rewards-card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.rewards-icon-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: #FEF3C7;
+    color: #D97706;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sidebar-card-title {
+    margin: 0;
+    color: #18181B;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+
+.sidebar-card-sub {
+    margin: 0 0 18px 0;
+    color: #78716C;
+    font-size: 0.84rem;
+    line-height: 1.5;
+}
+
+.rewards-progress-panel {
+    background: #FAF7F2;
+    border: 1px solid #EDE7DD;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+}
+
+.rewards-progress-row,
+.rewards-xp-footer,
+.insight-stat-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.rewards-progress-row {
+    margin-bottom: 10px;
+    color: #57534E;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.rewards-progress-row strong {
+    color: #18181B;
+    font-size: 0.95rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.rewards-tracker-card .rewards-progress-track {
+    width: 100%;
+    height: 8px;
+    margin-bottom: 0;
+    background: #EAE2D6;
+    border-radius: 9999px;
+    overflow: hidden;
+}
+
+.rewards-tracker-card .rewards-progress-fill {
+    min-width: 0;
+    height: 100%;
+    background: linear-gradient(90deg, #F59E0B 0%, #D97706 100%);
+    border-radius: 9999px;
+    transition: width 0.4s ease;
+}
+
+.rewards-xp-footer {
+    padding: 12px 16px;
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-radius: 12px;
+    color: #78716C;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.rewards-xp-footer strong {
+    color: #D97706;
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.student-insights-card {
+    background: #ECE7DD;
+    border-color: rgba(0, 0, 0, 0.04);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.student-insights-card .sidebar-card-title {
+    margin-bottom: 8px;
+}
+
+.insight-stat-item {
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 12px;
+    margin-top: 6px;
+}
+
+.insight-label {
+    color: #57534E;
+    font-size: 0.83rem;
+    font-weight: 600;
+}
+
+.insight-val {
+    color: #18181B;
+    font-size: 0.92rem;
+    font-weight: 800;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Left Column: Task Cards */
 .tasks-list-column {
     display: flex;
@@ -1241,6 +1408,27 @@
     border-color: #FCD4D7;
 }
 
+.btn-task-remove-trigger {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid #E5E7EB;
+    background-color: #FFFFFF;
+    color: #9CA3AF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-task-remove-trigger:hover {
+    background-color: #FEE2E2;
+    color: #DC2626;
+    border-color: #FECACA;
+}
+
 .btn-edit-task-header {
     display: inline-flex;
     align-items: center;
@@ -1317,6 +1505,11 @@
     .task-card-footer {
         flex-direction: column;
         align-items: flex-start;
+    }
+
+    .rewards-tracker-card,
+    .student-insights-card {
+        padding: 20px;
     }
 }
 
@@ -1961,5 +2154,304 @@
     .goal-progress-track {
         flex: 1;
     }
+}
+
+/* ==========================================================================
+   10. Task Modals (.task-modal-*), Checklist Rows & Status Variants
+   ========================================================================== */
+.task-modal-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(24, 24, 27, 0.48);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
+    z-index: 9999;
+}
+
+.task-modal-overlay.open {
+    display: flex;
+}
+
+.task-modal-card {
+    background-color: #FAF8F5;
+    border-radius: 22px;
+    width: 100%;
+    max-width: 540px;
+    max-height: 90vh;
+    overflow-y: auto;
+    border: 1px solid #DDD6CB;
+    box-shadow: 0 24px 50px rgba(0, 0, 0, 0.2);
+    display: flex;
+    flex-direction: column;
+    animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.task-modal-header {
+    padding: 22px 26px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #ECE7DD;
+    background: #FFFFFF;
+}
+
+.task-modal-title {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #18181B;
+    letter-spacing: -0.02em;
+}
+
+.btn-close-modal {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid #E5DED3;
+    background: #FAF8F5;
+    color: #57534E;
+    font-size: 1.3rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-close-modal:hover {
+    background: #FEE2E2;
+    border-color: #FECACA;
+    color: #DC2626;
+}
+
+.task-modal-body {
+    padding: 22px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.modal-field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.modal-field-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #44403C;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.modal-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    border-radius: 11px;
+    border: 1.5px solid #DDD6CB;
+    background-color: #FFFFFF;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #18181B;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.modal-input:focus {
+    border-color: #DF6A74;
+    box-shadow: 0 0 0 3px rgba(223, 106, 116, 0.16);
+}
+
+.task-modal-footer {
+    padding: 16px 26px;
+    background: #FFFFFF;
+    border-top: 1px solid #ECE7DD;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.btn-modal-cancel {
+    padding: 10px 18px;
+    border-radius: 11px;
+    background: #F1ECE3;
+    color: #57534E;
+    font-size: 0.88rem;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.btn-modal-cancel:hover {
+    background: #E5DED3;
+    color: #18181B;
+}
+
+.btn-modal-submit {
+    padding: 10px 22px;
+    border-radius: 11px;
+    background: #DF6A74;
+    color: #FFFFFF;
+    font-size: 0.88rem;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(223, 106, 116, 0.28);
+    transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn-modal-submit:hover {
+    background: #D45B65;
+    transform: translateY(-1px);
+}
+
+/* Task Detail Status Badge Variants */
+.badge-status-completed-detail {
+    background-color: #DCFCE7;
+    color: #15803D;
+    font-size: 0.72rem;
+    font-weight: 800;
+    border-radius: 9999px;
+    padding: 6px 14px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.badge-status-pending-detail {
+    background-color: #FEF3C7;
+    color: #B45309;
+    font-size: 0.72rem;
+    font-weight: 800;
+    border-radius: 9999px;
+    padding: 6px 14px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.badge-status-progress-detail {
+    background-color: #DBEAFE;
+    color: #1D4ED8;
+    font-size: 0.72rem;
+    font-weight: 800;
+    border-radius: 9999px;
+    padding: 6px 14px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* Task Complete / Reopen Buttons */
+.btn-task-complete-pill {
+    padding: 6px 13px;
+    border-radius: 9px;
+    background: #10B981;
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    transition: background-color 0.15s ease;
+}
+
+.btn-task-complete-pill:hover {
+    background: #059669;
+    color: #FFFFFF;
+}
+
+.btn-task-reopen-pill {
+    padding: 6px 13px;
+    border-radius: 9px;
+    background: #FAF7F2;
+    border: 1px solid #D6CFC3;
+    color: #57534E;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    transition: all 0.15s ease;
+}
+
+.btn-task-reopen-pill:hover {
+    background: #FFFFFF;
+    border-color: #DF6A74;
+    color: #DF6A74;
+}
+
+.btn-reopen-task {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background-color: #FFFFFF;
+    color: #57534E;
+    font-weight: 700;
+    font-size: 0.9rem;
+    padding: 11px 20px;
+    border-radius: 12px;
+    border: 1px solid #DDD6CB;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-reopen-task:hover {
+    border-color: #DF6A74;
+    color: #DF6A74;
+}
+
+/* Checklist Items */
+.checklist-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    background: #F7F5F0;
+    border: 1px solid rgba(221, 214, 203, 0.7);
+    border-radius: 12px;
+    margin-bottom: 8px;
+}
+
+.checklist-toggle-link {
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: #18181B;
+    flex: 1;
+}
+
+.checklist-toggle-link.done {
+    text-decoration: line-through;
+    color: #78716C;
+}
+
+.checklist-delete-link {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #EF4444;
+    font-size: 1rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+}
+
+.checklist-delete-link:hover {
+    background-color: #FEE2E2;
 }
 

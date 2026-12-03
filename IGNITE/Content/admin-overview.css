@@ -93,11 +93,11 @@
 }
 
 /* --------------------------------------------------------------------------
-   2. Metric / Stat Cards Grid (6 in a row)
+   2. Metric / Stat Cards Grid (5 in a row)
    -------------------------------------------------------------------------- */
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 16px;
 }
 

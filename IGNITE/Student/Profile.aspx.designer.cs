@@ -38,7 +38,6 @@ namespace IGNITE.Student
         protected global::System.Web.UI.WebControls.Image imgEditAvatar;
         protected global::System.Web.UI.WebControls.Panel pnlEditInitials;
         protected global::System.Web.UI.WebControls.Literal litEditInitials;
-        protected global::System.Web.UI.WebControls.FileUpload fuAvatar;
         protected global::System.Web.UI.WebControls.TextBox txtFullName;
         protected global::System.Web.UI.WebControls.TextBox txtEmailAddress;
         protected global::System.Web.UI.WebControls.DropDownList ddlCollege;

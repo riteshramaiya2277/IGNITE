@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.IO;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
@@ -232,7 +231,6 @@ namespace IGNITE.Student
                 return;
             }
 
-            string avatarPath = SaveAvatarIfUploaded();
             DatabaseHelper.ExecuteNonQueryStoredProcedure("sp_User_UpdateProfile",
                 DatabaseHelper.CreateParam("@UserId", _userId),
                 DatabaseHelper.CreateParam("@FullName", fullName),
@@ -242,42 +240,12 @@ namespace IGNITE.Student
                 DatabaseHelper.CreateParam("@AcademicYearLabel", ddlAcademicYear.SelectedValue),
                 DatabaseHelper.CreateParam("@SemesterLabel", ddlSemester.SelectedValue),
                 DatabaseHelper.CreateParam("@AcademicGoals", (txtAcademicGoals.Text ?? string.Empty).Trim()),
-                DatabaseHelper.CreateParam("@AvatarUrl", (object)avatarPath ?? DBNull.Value));
+                DatabaseHelper.CreateParam("@AvatarUrl", DBNull.Value));
 
             LoadProfileData();
             ShowFeedback("Profile preferences saved successfully!", true);
             ScriptManager.RegisterStartupScript(this, GetType(), "ProfileSavedToast",
                 "showToast('Profile preferences saved successfully!');", true);
-        }
-
-        private string SaveAvatarIfUploaded()
-        {
-            if (fuAvatar == null || !fuAvatar.HasFile)
-            {
-                return null;
-            }
-
-            string ext = (Path.GetExtension(fuAvatar.FileName) ?? string.Empty).ToLowerInvariant();
-            if (ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".gif" && ext != ".webp")
-            {
-                return null;
-            }
-            if (fuAvatar.PostedFile.ContentLength > 2 * 1024 * 1024)
-            {
-                return null;
-            }
-
-            string folderVirtual = "~/Uploads/Avatars";
-            string folderPhysical = Server.MapPath(folderVirtual);
-            if (!Directory.Exists(folderPhysical))
-            {
-                Directory.CreateDirectory(folderPhysical);
-            }
-
-            string fileName = string.Format("user_{0}_{1}{2}", _userId, DateTime.UtcNow.Ticks, ext);
-            string fullPath = Path.Combine(folderPhysical, fileName);
-            fuAvatar.SaveAs(fullPath);
-            return folderVirtual + "/" + fileName;
         }
 
         protected void btnConfirmDelete_Click(object sender, EventArgs e)

@@ -12,7 +12,7 @@
     </head>
 
     <body class="onboarding-page">
-        <form id="form1" runat="server" method="post" enctype="multipart/form-data" novalidate>
+        <form id="form1" runat="server" method="post" novalidate>
             <main class="onboarding-shell">
                 <section class="onboarding-card" aria-label="IGNITE onboarding">
                     <a class="onboarding-brand" href="../MainScreen/Home.aspx"><img src="../assets/L1 1.svg"
@@ -28,10 +28,6 @@
                     <section class="wizard-step" data-step="1" aria-labelledby="profile-title">
                         <h1 id="profile-title">Let's set up your profile</h1>
                         <p class="wizard-intro">Tell us a bit about yourself to personalize your experience.</p>
-                        <label class="photo-picker" for="profilePhoto"><span class="photo-placeholder"
-                                id="photo-preview"><span aria-hidden="true">+</span></span><span>Upload profile photo
-                                <small>Optional</small></span></label>
-                        <input class="visually-hidden" id="profilePhoto" name="profilePhoto" type="file" accept="image/*" />
                         <label class="wizard-label" for="fullName">Full Name</label>
                         <input class="wizard-input" id="fullName" name="fullName" type="text" autocomplete="name"
                             placeholder="Ritesh Ramaiya" value="<%= Server.HtmlEncode(FullNameValue == "Guest" ? string.Empty : FullNameValue) %>" />
@@ -159,17 +155,6 @@
                 back.addEventListener("click", function () { showStep(Math.max(1, currentStep - 1)); });
                 document.querySelectorAll("[data-fill-habit]").forEach(function (button) {
                     button.addEventListener("click", function () { document.getElementById("habitName").value = button.getAttribute("data-fill-habit"); });
-                });
-                document.getElementById("profilePhoto").addEventListener("change", function (event) {
-                    var file = event.target.files && event.target.files[0];
-                    if (!file) return;
-                    var reader = new FileReader();
-                    reader.onload = function () {
-                        var preview = document.getElementById("photo-preview");
-                        preview.style.backgroundImage = "url('" + reader.result + "')";
-                        preview.classList.add("has-photo");
-                    };
-                    reader.readAsDataURL(file);
                 });
             }());
         </script>

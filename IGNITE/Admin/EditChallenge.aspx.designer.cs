@@ -18,6 +18,8 @@ namespace IGNITE.Admin
         protected global::System.Web.UI.WebControls.Button btnPublish;
         protected global::System.Web.UI.WebControls.Panel pnlError;
         protected global::System.Web.UI.WebControls.Literal litError;
+        protected global::System.Web.UI.WebControls.Panel pnlSuccess;
+        protected global::System.Web.UI.WebControls.Literal litSuccess;
         protected global::System.Web.UI.WebControls.TextBox txtTitle;
         protected global::System.Web.UI.WebControls.TextBox txtDescription;
         protected global::System.Web.UI.WebControls.DropDownList ddlCategory;
@@ -28,5 +30,18 @@ namespace IGNITE.Admin
         protected global::System.Web.UI.WebControls.TextBox txtDailyGoal;
         protected global::System.Web.UI.WebControls.TextBox txtRequirementValue;
         protected global::System.Web.UI.WebControls.TextBox txtThreshold;
+        protected global::System.Web.UI.WebControls.Literal litEditMsCount;
+        protected global::System.Web.UI.WebControls.Panel pnlEditMsActions;
+        protected global::System.Web.UI.WebControls.Button btnSeedEditMilestones;
+        protected global::System.Web.UI.WebControls.Repeater rptEditMilestones;
+        protected global::System.Web.UI.WebControls.Panel pnlNoEditMilestones;
+        protected global::System.Web.UI.WebControls.HiddenField hdnNextEditMsOrder;
+        protected global::System.Web.UI.WebControls.HiddenField hfEditMsId;
+        protected global::System.Web.UI.WebControls.TextBox txtEditMsTitle;
+        protected global::System.Web.UI.WebControls.TextBox txtEditMsDesc;
+        protected global::System.Web.UI.WebControls.TextBox txtEditMsOrder;
+        protected global::System.Web.UI.WebControls.TextBox txtEditMsTarget;
+        protected global::System.Web.UI.WebControls.CheckBox chkEditMsSyncTarget;
+        protected global::System.Web.UI.WebControls.Button btnSaveEditMilestone;
     }
 }

@@ -202,13 +202,14 @@ namespace IGNITE.Student
 
             if (affected > 0 && !string.IsNullOrWhiteSpace(StripTags(cleanHtml)))
             {
-                string questSessionKey = "IGNITE_JournalQuest_" + journalId;
-                if (Session[questSessionKey] == null)
-                {
-                    Session[questSessionKey] = true;
-                    GamificationHelper.UpdateQuestProgress(_userId, "JournalCount", 1);
-                }
+                GamificationHelper.SyncQuestsByType(_userId, "JournalCount");
                 GamificationHelper.EvaluateAchievements(_userId);
+                (Master as StudentMaster)?.RefreshHeaderState();
+            }
+            else if (affected > 0)
+            {
+                GamificationHelper.SyncQuestsByType(_userId, "JournalCount");
+                (Master as StudentMaster)?.RefreshHeaderState();
             }
 
             pnlFeedback.Visible = true;
@@ -225,6 +226,9 @@ namespace IGNITE.Student
                     "DELETE FROM JournalEntries WHERE JournalId = @JournalId AND UserId = @UserId",
                     DatabaseHelper.CreateParam("@JournalId", journalId),
                     DatabaseHelper.CreateParam("@UserId", _userId));
+
+                GamificationHelper.SyncQuestsByType(_userId, "JournalCount");
+                (Master as StudentMaster)?.RefreshHeaderState();
 
                 pnlFeedback.Visible = true;
                 litFeedback.Text = "Journal entry deleted.";

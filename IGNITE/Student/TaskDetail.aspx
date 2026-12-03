@@ -1,7 +1,16 @@
 <%@ Page Title="Task Detail — IGNITE" Language="C#" MasterPageFile="~/Student/StudentMaster.master" AutoEventWireup="true" CodeBehind="TaskDetail.aspx.cs" Inherits="IGNITE.Student.TaskDetail" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
-    <link href="<%= ResolveUrl("~/Content/tasks.css") %>" rel="stylesheet" type="text/css" />
+    <link href="<%= ResolveUrl("~/Content/tasks.css?v=2026120303") %>" rel="stylesheet" type="text/css" />
+    <style>
+        .tasks-toast {
+            position: fixed; bottom: 24px; right: 24px; background: #18181B; color: #fff;
+            padding: 12px 20px; border-radius: 12px; font-size: 0.875rem; font-weight: 600;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.18); opacity: 0; transform: translateY(16px);
+            pointer-events: none; transition: all 0.25s ease; z-index: 10000;
+        }
+        .tasks-toast.show { opacity: 1; transform: translateY(0); }
+    </style>
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="PageTitleContent" runat="server">
@@ -9,8 +18,6 @@
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="MainContent" runat="server">
-    <link href="../Content/tasks.css" rel="stylesheet" type="text/css" />
-
     <div class="tasks-canvas">
         <div class="tasks-breadcrumb">
             <a href="Dashboard.aspx" class="breadcrumb-link">Dashboard</a>
@@ -49,7 +56,7 @@
                             <div class="meta-value-priority" id="lblPriority" runat="server">Medium Priority</div>
                         </div>
                         <div class="task-meta-col">
-                            <div class="meta-label">POTENTIAL XP</div>
+                            <div class="meta-label"><asp:Literal ID="litXpLabel" runat="server">POTENTIAL XP</asp:Literal></div>
                             <div class="meta-value-xp">
                                 <span id="lblPotentialXP" runat="server">25</span>
                                 <span class="xp-unit">XP</span>
@@ -73,13 +80,13 @@
                             </div>
                             <asp:Repeater ID="rptChecklist" runat="server" OnItemCommand="rptChecklist_ItemCommand">
                                 <ItemTemplate>
-                                    <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#F7F5F0; border-radius:10px; margin-bottom:6px;">
+                                    <div class="checklist-item-row">
                                         <asp:LinkButton ID="btnToggleCheck" runat="server" CommandName="ToggleItem" CommandArgument='<%# Eval("ChecklistItemId") %>'
-                                            CausesValidation="false" style='<%# Convert.ToBoolean(Eval("IsCompleted")) ? "text-decoration:line-through; color:#78716C; font-weight:600; font-size:0.88rem;" : "text-decoration:none; color:#18181B; font-weight:600; font-size:0.88rem;" %>'>
-                                            <%# Convert.ToBoolean(Eval("IsCompleted")) ? "&#9745; " : "&#9744; " %><%# Server.HtmlEncode(Eval("Title").ToString()) %>
-                                        </asp:LinkButton>
+                                            CausesValidation="false"
+                                            CssClass='<%# Convert.ToBoolean(Eval("IsCompleted")) ? "checklist-toggle-link done" : "checklist-toggle-link" %>'
+                                            Text='<%# (Convert.ToBoolean(Eval("IsCompleted")) ? "&#9745; " : "&#9744; ") + Server.HtmlEncode(Eval("Title").ToString()) %>' />
                                         <asp:LinkButton ID="btnDeleteCheck" runat="server" CommandName="DeleteItem" CommandArgument='<%# Eval("ChecklistItemId") %>'
-                                            CausesValidation="false" style="color:#EF4444; font-size:0.8rem; text-decoration:none; font-weight:700;">&times;</asp:LinkButton>
+                                            CausesValidation="false" CssClass="checklist-delete-link" Text="&times;" />
                                     </div>
                                 </ItemTemplate>
                             </asp:Repeater>
@@ -112,9 +119,10 @@
                 <div class="task-detail-actions-card">
                     <div class="actions-left-group">
                         <asp:Button ID="btnMarkComplete" runat="server" CssClass="btn-mark-complete" Text="Mark as Complete" OnClick="btnMarkComplete_Click" CausesValidation="false" />
+                        <asp:Button ID="btnReopenTask" runat="server" CssClass="btn-reopen-task" Text="Reopen Task" OnClick="btnReopenTask_Click" CausesValidation="false" Visible="false" />
                         <button type="button" class="btn-edit-task" onclick="openEditTaskModal()">Edit Task</button>
                     </div>
-                    <asp:Button ID="btnArchiveTask" runat="server" CssClass="btn-archive-task" Text="Archive Task" OnClick="btnArchiveTask_Click" CausesValidation="false" OnClientClick="return confirm('Archive this task?');" />
+                    <asp:Button ID="btnArchiveTask" runat="server" CssClass="btn-archive-task" Text="Remove Task" OnClick="btnArchiveTask_Click" CausesValidation="false" OnClientClick="return confirm('Remove this task? Any XP earned from this task will be deducted.');" />
                 </div>
             </div>
 
@@ -183,10 +191,22 @@
                         </asp:DropDownList>
                     </div>
                 </div>
+                <div class="modal-field-group">
+                    <label class="modal-field-label">XP Reward (System Locked)</label>
+                    <div class="modal-input" style="background:#F5F2EC; color:#57534E; font-weight:700; display:flex; align-items:center;">
+                        <asp:Literal ID="litModalFixedXP" runat="server" Text="25" /> XP
+                    </div>
+                </div>
+                <asp:Panel ID="pnlEditMilestoneToggle" runat="server" Visible="false">
+                    <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; font-weight:600; color:#44403C; cursor:pointer;">
+                        <asp:CheckBox ID="chkEditIsMilestone" runat="server" />
+                        <span>Count as Major Goal Milestone</span>
+                    </label>
+                </asp:Panel>
             </div>
             <div class="task-modal-footer">
                 <button type="button" class="btn-modal-cancel" onclick="closeEditTaskModal()">Cancel</button>
-                <asp:Button ID="btnSaveEditTask" runat="server" CssClass="btn-modal-submit" Text="Save Changes" OnClick="btnSaveEditTask_Click" />
+                <asp:Button ID="btnSaveEditTask" runat="server" CssClass="btn-modal-submit" Text="Save Changes" OnClick="btnSaveEditTask_Click" CausesValidation="false" />
             </div>
         </div>
     </div>
@@ -206,10 +226,12 @@
             </div>
             <div class="task-modal-footer">
                 <button type="button" class="btn-modal-cancel" onclick="closeAddSubtaskModal()">Cancel</button>
-                <asp:Button ID="btnAddSubtask" runat="server" CssClass="btn-modal-submit" Text="Add Item" OnClick="btnAddSubtask_Click" />
+                <asp:Button ID="btnAddSubtask" runat="server" CssClass="btn-modal-submit" Text="Add Item" OnClick="btnAddSubtask_Click" CausesValidation="false" />
             </div>
         </div>
     </div>
+
+    <div id="tasksToast" class="tasks-toast"></div>
 </asp:Content>
 
 <asp:Content ID="Content4" ContentPlaceHolderID="ScriptsContent" runat="server">
@@ -223,8 +245,14 @@
             if (m) { m.style.display = 'none'; m.classList.remove('open'); }
         }
         function openAddSubtaskModal() {
+            var input = document.getElementById('<%= txtSubtaskNote.ClientID %>');
+            if (input) input.value = '';
             var m = document.getElementById('addSubtaskModal');
-            if (m) { m.style.display = 'flex'; m.classList.add('open'); }
+            if (m) {
+                m.style.display = 'flex';
+                m.classList.add('open');
+                if (input) setTimeout(function () { input.focus(); }, 50);
+            }
         }
         function closeAddSubtaskModal() {
             var m = document.getElementById('addSubtaskModal');
@@ -232,7 +260,19 @@
         }
         function toggleTaskContent() {
             var body = document.getElementById('taskBodyContent');
-            if (body) body.style.display = (body.style.display === 'none') ? 'block' : 'none';
+            var btn = document.getElementById('btnToggleCollapse');
+            if (body) {
+                var hidden = body.style.display === 'none';
+                body.style.display = hidden ? 'block' : 'none';
+                if (btn) btn.innerHTML = hidden ? '&#9650;' : '&#9660;';
+            }
+        }
+        function showToast(msg) {
+            var t = document.getElementById('tasksToast');
+            if (!t) return;
+            t.innerText = msg;
+            t.classList.add('show');
+            setTimeout(function () { t.classList.remove('show'); }, 3000);
         }
     </script>
 </asp:Content>

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Web.UI;
+using System.Web.UI.WebControls;
 using IGNITE.Helpers;
 
 namespace IGNITE.Admin
@@ -9,6 +11,7 @@ namespace IGNITE.Admin
     public partial class ChallengeDetails : Page
     {
         private int _challengeId;
+        protected bool CanEditMilestones { get; private set; }
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -49,6 +52,9 @@ namespace IGNITE.Admin
             litChallengeId.Text = _challengeId.ToString();
             litTitle.Text = Server.HtmlEncode(DatabaseHelper.GetString(r, "Title"));
             litStatusBadge.Text = !isActive ? "ARCHIVED" : (isPublished ? "PUBLISHED" : "DRAFT");
+            statusBadge.Attributes["class"] = !isActive
+                ? "badge-published badge-archived"
+                : (isPublished ? "badge-published" : "badge-published badge-draft");
             litCreatedBy.Text = Server.HtmlEncode(DatabaseHelper.GetString(r, "CreatedByName", "Admin"));
             litCategory.Text = Server.HtmlEncode(DatabaseHelper.GetString(r, "CategoryName", "General"));
             litDifficulty.Text = Server.HtmlEncode(DatabaseHelper.GetString(r, "Difficulty", "Medium"));
@@ -71,6 +77,34 @@ namespace IGNITE.Admin
             lnkEditChallenge.NavigateUrl = "EditChallenge.aspx?id=" + _challengeId;
             btnTogglePublish.Text = isPublished ? "Unpublish" : "Publish";
             btnArchiveToggle.Text = isActive ? "Archive" : "Restore";
+
+            CanEditMilestones = GamificationHelper.IsAdminCreatedChallenge(_challengeId);
+            pnlAdminMilestoneActions.Visible = CanEditMilestones;
+
+            DataTable msDt = GamificationHelper.GetChallengeMilestones(_challengeId);
+            var msList = new List<object>();
+            foreach (DataRow mr in msDt.Rows)
+            {
+                decimal? tv = (mr.Table.Columns.Contains("TargetValue") && mr["TargetValue"] != DBNull.Value)
+                    ? (decimal?)DatabaseHelper.GetDecimal(mr, "TargetValue")
+                    : null;
+                int order = DatabaseHelper.GetInt(mr, "StepOrder", 1);
+                msList.Add(new
+                {
+                    MilestoneId = DatabaseHelper.GetInt(mr, "MilestoneId"),
+                    StepOrder = order,
+                    Title = DatabaseHelper.GetString(mr, "Title"),
+                    Description = DatabaseHelper.GetString(mr, "Description"),
+                    TargetDisplay = tv.HasValue ? tv.Value.ToString("0.##", CultureInfo.InvariantCulture) : order.ToString(CultureInfo.InvariantCulture),
+                    TargetRaw = tv.HasValue ? tv.Value.ToString("0.##", CultureInfo.InvariantCulture) : order.ToString(CultureInfo.InvariantCulture)
+                });
+            }
+            rptMilestones.DataSource = msList;
+            rptMilestones.DataBind();
+            litMilestoneCount.Text = msList.Count.ToString();
+            hdnNextMilestoneOrder.Value = (msList.Count + 1).ToString(CultureInfo.InvariantCulture);
+            pnlNoMilestones.Visible = msList.Count == 0;
+            btnSeedMilestones.Visible = CanEditMilestones && msList.Count == 0;
 
             DataTable partDt = DatabaseHelper.ExecuteStoredProcedure("sp_Challenge_GetParticipants",
                 DatabaseHelper.CreateParam("@ChallengeId", _challengeId));
@@ -123,6 +157,94 @@ namespace IGNITE.Admin
 
             pnlFeedback.Visible = true;
             litFeedback.Text = "Challenge archive status updated.";
+            BindDetails();
+        }
+
+        protected void btnSeedMilestones_Click(object sender, EventArgs e)
+        {
+            if (!GamificationHelper.IsAdminCreatedChallenge(_challengeId))
+            {
+                BindDetails();
+                return;
+            }
+            GamificationHelper.SeedDefaultChallengeMilestones(_challengeId);
+            pnlFeedback.Visible = true;
+            litFeedback.Text = "Default milestones loaded! You can now customize, reorder, add, or remove any milestone.";
+            BindDetails();
+        }
+
+        protected void btnSaveChallengeMilestone_Click(object sender, EventArgs e)
+        {
+            if (!GamificationHelper.IsAdminCreatedChallenge(_challengeId))
+            {
+                BindDetails();
+                return;
+            }
+
+            string title = (txtMsTitle.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(title))
+            {
+                pnlFeedback.Visible = true;
+                litFeedback.Text = "Please enter a milestone title.";
+                BindDetails();
+                return;
+            }
+
+            int msId = 0;
+            int.TryParse(hfMilestoneId.Value, out msId);
+
+            int stepOrder = 1;
+            if (!int.TryParse(txtMsStepOrder.Text, out stepOrder) || stepOrder <= 0) stepOrder = 1;
+
+            decimal parsedTarget;
+            decimal? targetVal = decimal.TryParse(txtMsTargetValue.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out parsedTarget) && parsedTarget > 0m
+                ? (decimal?)parsedTarget
+                : null;
+
+            GamificationHelper.SaveChallengeMilestone(
+                _challengeId,
+                msId > 0 ? (int?)msId : null,
+                stepOrder,
+                title,
+                txtMsDesc.Text,
+                targetVal,
+                chkMsSyncTarget.Checked);
+
+            pnlFeedback.Visible = true;
+            litFeedback.Text = msId > 0 ? "Challenge milestone updated." : "Challenge milestone added.";
+            BindDetails();
+        }
+
+        protected void rptMilestones_ItemCommand(object source, RepeaterCommandEventArgs e)
+        {
+            if (!GamificationHelper.IsAdminCreatedChallenge(_challengeId))
+            {
+                BindDetails();
+                return;
+            }
+
+            int msId;
+            if (!int.TryParse(e.CommandArgument.ToString(), out msId) || msId <= 0) return;
+
+            if (e.CommandName == "DeleteMilestone")
+            {
+                GamificationHelper.DeleteChallengeMilestone(_challengeId, msId, syncChallengeTargetSteps: false);
+                pnlFeedback.Visible = true;
+                litFeedback.Text = "Challenge milestone removed.";
+            }
+            else if (e.CommandName == "MoveUp")
+            {
+                GamificationHelper.MoveChallengeMilestone(_challengeId, msId, -1);
+                pnlFeedback.Visible = true;
+                litFeedback.Text = "Milestone order updated.";
+            }
+            else if (e.CommandName == "MoveDown")
+            {
+                GamificationHelper.MoveChallengeMilestone(_challengeId, msId, 1);
+                pnlFeedback.Visible = true;
+                litFeedback.Text = "Milestone order updated.";
+            }
+
             BindDetails();
         }
     }

@@ -109,27 +109,57 @@ namespace IGNITE.Student
             bool isCompleted = participant != null && DatabaseHelper.GetBool(participant, "IsCompleted");
             int completedSteps = Math.Min(targetInt, Math.Max(0, (int)Math.Floor(currentProg)));
 
+            DataTable customMsDt = GamificationHelper.GetChallengeMilestones(_challengeId);
+
             // Bind Preview View
             litPrevCategory.Text = Server.HtmlEncode(categoryName);
             litPrevDifficulty.Text = Server.HtmlEncode(difficulty);
             litPrevDuration.Text = string.Format("{0} Day{1}", durationDays, durationDays == 1 ? "" : "s");
             litPrevTitle.Text = Server.HtmlEncode(title);
             litPrevDescription.Text = Server.HtmlEncode(desc);
-            litPrevReqTotal.Text = string.Format("{0} {1}", targetInt, targetInt == 1 ? "Milestone" : "Steps");
+            litPrevReqTotal.Text = customMsDt.Rows.Count > 0
+                ? string.Format("{0} {1}", customMsDt.Rows.Count, customMsDt.Rows.Count == 1 ? "Milestone" : "Milestones")
+                : string.Format("{0} {1}", targetInt, targetInt == 1 ? "Milestone" : "Steps");
             litPrevXP.Text = xpReward.ToString("N0");
             litPrevBadgeName.Text = Server.HtmlEncode(badgeName);
             litPrevBadgeDesc.Text = Server.HtmlEncode(badgeDesc);
 
-            int previewCap = Math.Min(targetInt, 14);
             var previewSteps = new List<object>();
-            for (int i = 1; i <= previewCap; i++)
+            if (customMsDt.Rows.Count > 0)
             {
-                previewSteps.Add(new
+                for (int i = 0; i < customMsDt.Rows.Count; i++)
                 {
-                    StepName = string.Format("Milestone {0}", i),
-                    StepDesc = !string.IsNullOrWhiteSpace(dailyGoal) ? dailyGoal : string.Format("Complete {0} checkpoint {1} of {2}", reqType, i, targetInt),
-                    Done = participant != null && (isCompleted || i <= completedSteps)
-                });
+                    DataRow mr = customMsDt.Rows[i];
+                    string msTitle = DatabaseHelper.GetString(mr, "Title", string.Format("Milestone {0}", i + 1));
+                    string msDesc = DatabaseHelper.GetString(mr, "Description");
+                    decimal stepTarget = DatabaseHelper.GetDecimal(mr, "TargetValue", i + 1m);
+                    if (stepTarget <= 0m) stepTarget = i + 1m;
+                    if (string.IsNullOrWhiteSpace(msDesc))
+                    {
+                        msDesc = !string.IsNullOrWhiteSpace(dailyGoal)
+                            ? dailyGoal
+                            : string.Format("Reach progress {0:0.##} of {1:0.##}", stepTarget, targetVal);
+                    }
+                    previewSteps.Add(new
+                    {
+                        StepName = msTitle,
+                        StepDesc = msDesc,
+                        Done = participant != null && (isCompleted || currentProg >= stepTarget)
+                    });
+                }
+            }
+            else
+            {
+                int previewCap = Math.Min(targetInt, 14);
+                for (int i = 1; i <= previewCap; i++)
+                {
+                    previewSteps.Add(new
+                    {
+                        StepName = string.Format("Milestone {0}", i),
+                        StepDesc = !string.IsNullOrWhiteSpace(dailyGoal) ? dailyGoal : string.Format("Complete {0} checkpoint {1} of {2}", reqType, i, targetInt),
+                        Done = participant != null && (isCompleted || i <= completedSteps)
+                    });
+                }
             }
             rptPreviewSteps.DataSource = previewSteps;
             rptPreviewSteps.DataBind();
@@ -177,31 +207,72 @@ namespace IGNITE.Student
                 litActBadge.Text = Server.HtmlEncode(badgeName);
                 litActProgressSummary.Text = string.Format("{0:0.##} / {1:0.##}", currentProg, targetVal);
 
-                litFocusGoalTitle.Text = !string.IsNullOrWhiteSpace(dailyGoal) ? Server.HtmlEncode(dailyGoal) : "Challenge Step";
-                litFocusGoalSub.Text = string.Format("Requirement: {0} ({1:0.##} total)", Server.HtmlEncode(reqType), targetVal);
+                string focusTitle = !string.IsNullOrWhiteSpace(dailyGoal) ? dailyGoal : "Challenge Step";
+                string focusSub = string.Format("Requirement: {0} ({1:0.##} total)", reqType, targetVal);
+
+                var timeline = new List<object>();
+                if (customMsDt.Rows.Count > 0)
+                {
+                    bool foundNext = false;
+                    int timelineCap = Math.Min(customMsDt.Rows.Count, 30);
+                    for (int i = 0; i < timelineCap; i++)
+                    {
+                        DataRow mr = customMsDt.Rows[i];
+                        string msTitle = DatabaseHelper.GetString(mr, "Title", string.Format("Step {0}", i + 1));
+                        string msDesc = DatabaseHelper.GetString(mr, "Description");
+                        decimal stepTarget = DatabaseHelper.GetDecimal(mr, "TargetValue", i + 1m);
+                        if (stepTarget <= 0m) stepTarget = i + 1m;
+
+                        bool done = isCompleted || currentProg >= stepTarget;
+                        bool isCurrent = !done && !foundNext;
+                        if (isCurrent)
+                        {
+                            foundNext = true;
+                            focusTitle = msTitle;
+                            if (!string.IsNullOrWhiteSpace(msDesc)) focusSub = msDesc;
+                        }
+                        string css = done ? "timeline-day-box completed" : (isCurrent ? "timeline-day-box today" : "timeline-day-box remaining");
+                        timeline.Add(new
+                        {
+                            Label = msTitle,
+                            BoxCss = css,
+                            IsDone = done,
+                            IsCurrent = isCurrent
+                        });
+                    }
+                    if (isCompleted)
+                    {
+                        focusTitle = "All Milestones Completed";
+                    }
+                }
+                else
+                {
+                    int timelineCap = Math.Min(targetInt, 30);
+                    int scaledCompleted = targetInt <= 30
+                        ? completedSteps
+                        : (int)Math.Floor((currentProg / targetVal) * timelineCap);
+
+                    for (int i = 1; i <= timelineCap; i++)
+                    {
+                        bool done = isCompleted || i <= scaledCompleted;
+                        bool isCurrent = !isCompleted && i == scaledCompleted + 1;
+                        string css = done ? "timeline-day-box completed" : (isCurrent ? "timeline-day-box today" : "timeline-day-box remaining");
+                        timeline.Add(new
+                        {
+                            Label = string.Format("Step {0}", i),
+                            BoxCss = css,
+                            IsDone = done,
+                            IsCurrent = isCurrent
+                        });
+                    }
+                }
+
+                litFocusGoalTitle.Text = Server.HtmlEncode(focusTitle);
+                litFocusGoalSub.Text = Server.HtmlEncode(focusSub);
                 litFocusStatusSub.Text = isCompleted
                     ? "Challenge completed! Rewards awarded."
                     : string.Format("{0} remaining to finish", Math.Max(0, targetInt - completedSteps));
 
-                int timelineCap = Math.Min(targetInt, 30);
-                int scaledCompleted = targetInt <= 30
-                    ? completedSteps
-                    : (int)Math.Floor((currentProg / targetVal) * timelineCap);
-
-                var timeline = new List<object>();
-                for (int i = 1; i <= timelineCap; i++)
-                {
-                    bool done = isCompleted || i <= scaledCompleted;
-                    bool isCurrent = !isCompleted && i == scaledCompleted + 1;
-                    string css = done ? "timeline-day-box completed" : (isCurrent ? "timeline-day-box today" : "timeline-day-box remaining");
-                    timeline.Add(new
-                    {
-                        Label = string.Format("Step {0}", i),
-                        BoxCss = css,
-                        IsDone = done,
-                        IsCurrent = isCurrent
-                    });
-                }
                 rptTimelineSteps.DataSource = timeline;
                 rptTimelineSteps.DataBind();
 
@@ -320,20 +391,32 @@ namespace IGNITE.Student
                 }
             }
 
-            DatabaseHelper.ExecuteNonQuery(@"
-                INSERT INTO ChallengeParticipants (ChallengeId, UserId, JoinDate, CurrentProgress, IsCompleted, CreatedAt, UpdatedAt)
-                VALUES (@ChallengeId, @UserId, GETDATE(), 0, 0, GETDATE(), GETDATE())",
+            object insertedObj = DatabaseHelper.ExecuteScalar(@"
+                IF NOT EXISTS (SELECT 1 FROM ChallengeParticipants WHERE ChallengeId = @ChallengeId AND UserId = @UserId)
+                BEGIN
+                    INSERT INTO ChallengeParticipants (ChallengeId, UserId, JoinDate, CurrentProgress, IsCompleted, CreatedAt, UpdatedAt)
+                    VALUES (@ChallengeId, @UserId, GETDATE(), 0, 0, GETDATE(), GETDATE());
+                    SELECT 1;
+                END
+                ELSE
+                    SELECT 0;",
                 DatabaseHelper.CreateParam("@ChallengeId", _challengeId),
                 DatabaseHelper.CreateParam("@UserId", _userId));
 
-            string title = DatabaseHelper.GetString(challenge, "Title");
-            GamificationHelper.UpdateQuestProgress(_userId, "ChallengeJoin", 1);
-            GamificationHelper.CreateNotification(_userId, "Challenge", "Challenge Joined",
-                string.Format("You joined \"{0}\". Track your daily progress to earn {1} XP!", title, DatabaseHelper.GetInt(challenge, "XPReward")),
-                _challengeId);
+            int joinedNow = (insertedObj != null && insertedObj != DBNull.Value) ? Convert.ToInt32(insertedObj) : 0;
+            GamificationHelper.SyncQuestsByType(_userId, "ChallengeJoin");
+
+            if (joinedNow > 0)
+            {
+                string title = DatabaseHelper.GetString(challenge, "Title");
+                GamificationHelper.CreateNotification(_userId, "Challenge", "Challenge Joined",
+                    string.Format("You joined \"{0}\". Track your daily progress to earn {1} XP!", title, DatabaseHelper.GetInt(challenge, "XPReward")),
+                    _challengeId);
+            }
 
             ShowFeedback("Challenge activated! Start logging your progress below.", "success");
-            Response.Redirect(string.Format("ChallengeDetail.aspx?id={0}&view=active", _challengeId));
+            Response.Redirect(string.Format("ChallengeDetail.aspx?id={0}&view=active", _challengeId), false);
+            Context.ApplicationInstance.CompleteRequest();
         }
 
         protected void btnLogProgress_Click(object sender, EventArgs e)
@@ -361,17 +444,25 @@ namespace IGNITE.Student
             }
 
             bool completedNow = newProgress >= targetVal;
-            DatabaseHelper.ExecuteNonQuery(@"
+            object updatedObj = DatabaseHelper.ExecuteScalar(@"
                 UPDATE ChallengeParticipants
                 SET CurrentProgress = @CurrentProgress,
                     IsCompleted = @IsCompleted,
                     CompletedAt = CASE WHEN @IsCompleted = 1 THEN GETDATE() ELSE CompletedAt END,
                     UpdatedAt = GETDATE()
-                WHERE ParticipantId = @ParticipantId AND UserId = @UserId",
+                WHERE ParticipantId = @ParticipantId AND UserId = @UserId AND IsCompleted = 0;
+                SELECT @@ROWCOUNT;",
                 DatabaseHelper.CreateParam("@CurrentProgress", newProgress),
                 DatabaseHelper.CreateParam("@IsCompleted", completedNow),
                 DatabaseHelper.CreateParam("@ParticipantId", DatabaseHelper.GetInt(participant, "ParticipantId")),
                 DatabaseHelper.CreateParam("@UserId", _userId));
+
+            int rowsAffected = (updatedObj != null && updatedObj != DBNull.Value) ? Convert.ToInt32(updatedObj) : 0;
+            if (rowsAffected == 0)
+            {
+                BindPage();
+                return;
+            }
 
             string title = DatabaseHelper.GetString(challenge, "Title");
             if (completedNow)
@@ -412,7 +503,10 @@ namespace IGNITE.Student
                 DatabaseHelper.CreateParam("@ChallengeId", _challengeId),
                 DatabaseHelper.CreateParam("@UserId", _userId));
 
-            Response.Redirect("Challenges.aspx");
+            GamificationHelper.SyncQuestsByType(_userId, "ChallengeJoin");
+
+            Response.Redirect("Challenges.aspx", false);
+            Context.ApplicationInstance.CompleteRequest();
         }
 
         private static void UnlockChallengeAchievement(int userId, int achievementId)

@@ -112,6 +112,14 @@ namespace IGNITE.Student
                 btnYesComplete.Text = "Yes";
             }
 
+            object todayXpObj = DatabaseHelper.ExecuteScalar(
+                "SELECT XPEarned FROM dbo.HabitLogs WHERE HabitId = @HabitId AND UserId = @UserId AND LogDate = @LogDate",
+                DatabaseHelper.CreateParam("@HabitId", HabitId),
+                DatabaseHelper.CreateParam("@UserId", userId),
+                DatabaseHelper.CreateParam("@LogDate", DateTime.Today));
+            int todayXP = (todayXpObj != null && todayXpObj != DBNull.Value) ? Convert.ToInt32(todayXpObj) : 0;
+            litPointsNote.Text = string.Format("Earned today: {0} XP", todayXP);
+
             DataTable tilesDt = new DataTable();
             tilesDt.Columns.Add("TileCss", typeof(string));
             tilesDt.Columns.Add("Tooltip", typeof(string));
@@ -177,35 +185,17 @@ namespace IGNITE.Student
             DataRow h = GetOwnedHabit(userId);
             if (h == null) return;
 
-            object existing = DatabaseHelper.ExecuteScalar(
-                "SELECT IsCompleted FROM dbo.HabitLogs WHERE HabitId = @HabitId AND UserId = @UserId AND LogDate = @LogDate",
-                DatabaseHelper.CreateParam("@HabitId", HabitId),
-                DatabaseHelper.CreateParam("@UserId", userId),
-                DatabaseHelper.CreateParam("@LogDate", DateTime.Today));
-            bool wasDone = existing != null && existing != DBNull.Value && Convert.ToBoolean(existing);
+            int delta = GamificationHelper.LogHabitCompletion(
+                userId, HabitId, DatabaseHelper.GetString(h, "Title"), DateTime.Today, completed,
+                null, completed ? 100m : 0m, 25, removeLogOnRevert: true);
 
-            DatabaseHelper.ExecuteNonQueryStoredProcedure(
-                "sp_Habit_LogCompletion",
-                DatabaseHelper.CreateParam("@HabitId", HabitId),
-                DatabaseHelper.CreateParam("@UserId", userId),
-                DatabaseHelper.CreateParam("@LogDate", DateTime.Today),
-                DatabaseHelper.CreateParam("@IsCompleted", completed),
-                DatabaseHelper.CreateParam("@ActualValue", DBNull.Value),
-                DatabaseHelper.CreateParam("@ProgressPercentage", completed ? 100m : 0m),
-                DatabaseHelper.CreateParam("@XPEarned", completed ? 25 : 0));
-
-            GamificationHelper.RecalculateHabitStreak(HabitId, userId);
-
-            if (completed && !wasDone)
+            if (completed)
             {
-                GamificationHelper.AwardXP(userId, 25, "Habit", HabitId, "Completed habit: " + DatabaseHelper.GetString(h, "Title"));
-                GamificationHelper.UpdateQuestProgress(userId, "HabitCount", 1);
-                GamificationHelper.SyncChallengeProgress(userId, "HabitBased", 1);
-                ShowToast("Great job! +25 XP earned.");
+                ShowToast(delta > 0 ? "Great job! +" + delta + " XP earned." : "Already completed today.");
             }
             else
             {
-                ShowToast(completed ? "Already completed today." : "Marked incomplete for today.");
+                ShowToast("Habit reverted. History cleared and XP restored.");
             }
 
             LoadHabit();

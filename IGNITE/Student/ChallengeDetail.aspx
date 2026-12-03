@@ -274,7 +274,7 @@
                                     <asp:Panel runat="server" Visible='<%# (bool)Eval("IsCurrent") %>'>
                                         <span class="today-flag-pill">Next</span>
                                     </asp:Panel>
-                                    <span class="day-box-title"><%# Eval("Label") %></span>
+                                    <span class="day-box-title"><%# Server.HtmlEncode(Eval("Label").ToString()) %></span>
                                     <asp:Panel runat="server" Visible='<%# (bool)Eval("IsDone") %>'>
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                     </asp:Panel>

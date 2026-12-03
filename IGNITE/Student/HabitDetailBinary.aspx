@@ -89,6 +89,7 @@
                     <div class="sidebar-progress-track">
                         <div id="goalProgressBar" runat="server" class="sidebar-progress-fill" style="width: 0%;"></div>
                     </div>
+                    <div class="points-earned-note"><asp:Literal ID="litPointsNote" runat="server">Earned today: 0 XP</asp:Literal></div>
                 </div>
 
                 <div class="sidebar-panel-card">

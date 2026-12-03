@@ -28,7 +28,7 @@ namespace IGNITE.Admin
 
         private void BindOverview()
         {
-            // 1. 6 Metric Stat Cards
+            // 1. 5 Metric Stat Cards
             DataTable stats = DatabaseHelper.ExecuteStoredProcedure("sp_Admin_GetOverviewStats");
             if (stats.Rows.Count > 0)
             {
@@ -39,7 +39,6 @@ namespace IGNITE.Admin
                 litActiveChallenges.Text = DatabaseHelper.GetInt(r, "ActiveChallenges").ToString("N0");
                 litDailyQuests.Text = DatabaseHelper.GetInt(r, "DailyQuests").ToString("N0");
                 litTotalAchievements.Text = DatabaseHelper.GetInt(r, "TotalAchievements").ToString("N0");
-                litAvgStreak.Text = DatabaseHelper.GetDecimal(r, "AvgStreak").ToString("0.0");
             }
 
             // 2. Achievement Summary Panel

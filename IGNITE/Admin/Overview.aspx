@@ -2,7 +2,7 @@
     AutoEventWireup="true" CodeBehind="Overview.aspx.cs" Inherits="IGNITE.Admin.Overview" %>
 
 <asp:Content ID="HeadContent" ContentPlaceHolderID="head" runat="server">
-    <link href='<%= ResolveUrl("~/Content/admin-overview.css") %>' rel="stylesheet" type="text/css" />
+    <link href='<%= ResolveUrl("~/Content/admin-overview.css?v=2026120301") %>' rel="stylesheet" type="text/css" />
     <style>
         .avatar-initials-pill {
             width: 34px;
@@ -91,7 +91,7 @@
             </a>
         </div>
 
-        <!-- 6 Metrics / Stat Cards -->
+        <!-- 5 Metrics / Stat Cards -->
         <div class="stats-grid">
             <div class="stat-card">
                 <span class="stat-title">TOTAL STUDENTS</span>
@@ -121,12 +121,6 @@
                 <span class="stat-title">ACHIEVEMENTS</span>
                 <span class="stat-value"><asp:Literal ID="litTotalAchievements" runat="server" Text="0" /></span>
                 <span class="stat-subtext text-grey"><asp:Literal ID="litAchNewWeek" runat="server" Text="0 new this week" /></span>
-            </div>
-
-            <div class="stat-card">
-                <span class="stat-title">AVG STREAK</span>
-                <span class="stat-value"><asp:Literal ID="litAvgStreak" runat="server" Text="0.0" /></span>
-                <span class="stat-subtext text-orange">🔥 Days avg.</span>
             </div>
         </div>
 

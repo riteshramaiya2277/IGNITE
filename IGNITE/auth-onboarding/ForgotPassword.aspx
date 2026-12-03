@@ -13,9 +13,18 @@ Inherits="IGNITE.AuthOnboarding.ForgotPassword" %>
       rel="stylesheet"
       type="text/css"
     />
+    <style>
+      .field-validation-error {
+        display: block;
+        color: #ED595A;
+        font-size: 12px;
+        font-weight: 600;
+        margin-top: 5px;
+      }
+    </style>
   </head>
   <body>
-    <form id="form1" runat="server" method="post" novalidate>
+    <form id="form1" runat="server">
       <main class="auth-shell">
         <section class="auth-aside" aria-labelledby="aside-title">
           <a class="brand" href="../MainScreen/Home.aspx"
@@ -45,37 +54,116 @@ Inherits="IGNITE.AuthOnboarding.ForgotPassword" %>
             <p class="status-message" role="status" aria-live="polite">
               <%= Server.HtmlEncode(StatusMessage) %>
             </p>
-            <% if (IsResetMode) { %>
-              <input type="hidden" name="token" value="<%= Server.HtmlEncode(TokenValue) %>" />
-              <label for="newPassword">New password</label>
-              <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" />
-              <label for="confirmPassword">Confirm new password</label>
-              <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" />
-              <button class="button button-primary" type="submit" name="intent" value="reset">
-                Update Password
-              </button>
-            <% } else { %>
-              <label for="email">Email address</label>
-              <input
-                id="email"
-                name="email"
-                type="text"
-                autocomplete="email"
-                value="<%= Server.HtmlEncode(EmailValue) %>"
+
+            <asp:Panel ID="pnlReset" runat="server" Visible="false">
+              <asp:HiddenField ID="hfToken" runat="server" />
+              <label for="txtNewPassword">New password</label>
+              <asp:TextBox
+                ID="txtNewPassword"
+                runat="server"
+                TextMode="Password"
+                ClientIDMode="Static"
+                autocomplete="new-password"
               />
-              <button
-                class="button button-primary"
-                type="submit"
-                name="intent"
-                value="recover"
-              >
-                Continue
-              </button>
-            <% } %>
+              <asp:RequiredFieldValidator
+                ID="rfvNewPassword"
+                runat="server"
+                ControlToValidate="txtNewPassword"
+                ErrorMessage="New password is required."
+                CssClass="field-validation-error"
+                Display="Dynamic"
+                ValidationGroup="ResetGroup"
+              />
+              <asp:RegularExpressionValidator
+                ID="revNewPassword"
+                runat="server"
+                ControlToValidate="txtNewPassword"
+                ValidationExpression=".{8,}"
+                ErrorMessage="Your new password must be at least 8 characters."
+                CssClass="field-validation-error"
+                Display="Dynamic"
+                ValidationGroup="ResetGroup"
+              />
+
+              <label for="txtConfirmPassword">Confirm new password</label>
+              <asp:TextBox
+                ID="txtConfirmPassword"
+                runat="server"
+                TextMode="Password"
+                ClientIDMode="Static"
+                autocomplete="new-password"
+              />
+              <asp:RequiredFieldValidator
+                ID="rfvConfirmPassword"
+                runat="server"
+                ControlToValidate="txtConfirmPassword"
+                ErrorMessage="Please confirm your new password."
+                CssClass="field-validation-error"
+                Display="Dynamic"
+                ValidationGroup="ResetGroup"
+              />
+              <asp:CompareValidator
+                ID="cmpNewPassword"
+                runat="server"
+                ControlToValidate="txtConfirmPassword"
+                ControlToCompare="txtNewPassword"
+                ErrorMessage="The passwords do not match."
+                CssClass="field-validation-error"
+                Display="Dynamic"
+                ValidationGroup="ResetGroup"
+              />
+
+              <asp:Button
+                ID="btnResetPassword"
+                runat="server"
+                CssClass="button button-primary"
+                Text="Update Password"
+                OnClick="btnResetPassword_Click"
+                ValidationGroup="ResetGroup"
+              />
+            </asp:Panel>
+
+            <asp:Panel ID="pnlRecover" runat="server" Visible="true">
+              <label for="txtEmail">Email address</label>
+              <asp:TextBox
+                ID="txtEmail"
+                runat="server"
+                ClientIDMode="Static"
+                autocomplete="email"
+              />
+              <asp:RequiredFieldValidator
+                ID="rfvEmail"
+                runat="server"
+                ControlToValidate="txtEmail"
+                ErrorMessage="Email address is required."
+                CssClass="field-validation-error"
+                Display="Dynamic"
+                ValidationGroup="RecoverGroup"
+              />
+              <asp:RegularExpressionValidator
+                ID="revEmail"
+                runat="server"
+                ControlToValidate="txtEmail"
+                ValidationExpression="^[\w\.-]+@[\w\.-]+\.\w+$"
+                ErrorMessage="Enter a valid email address."
+                CssClass="field-validation-error"
+                Display="Dynamic"
+                ValidationGroup="RecoverGroup"
+              />
+
+              <asp:Button
+                ID="btnRecover"
+                runat="server"
+                CssClass="button button-primary"
+                Text="Continue"
+                OnClick="btnRecover_Click"
+                ValidationGroup="RecoverGroup"
+              />
+            </asp:Panel>
+
             <p class="form-switch"><a href="Login.aspx">Back to sign in</a></p>
             <p class="prototype-note">
-              Password recovery will be available when persistent accounts and
-              email delivery are connected.
+              Password recovery tokens expire after 30 minutes.
             </p>
           </div>
         </section>
