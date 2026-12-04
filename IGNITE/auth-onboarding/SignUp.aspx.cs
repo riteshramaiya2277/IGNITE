@@ -121,6 +121,7 @@ namespace IGNITE.AuthOnboarding
                     outUserId);
 
                 int newUserId = Convert.ToInt32(outUserId.Value);
+                GamificationHelper.RecordDailyLogin(newUserId);
                 DataTable userDt = DatabaseHelper.ExecuteStoredProcedure(
                     "sp_User_GetById",
                     DatabaseHelper.CreateParam("@UserId", newUserId));

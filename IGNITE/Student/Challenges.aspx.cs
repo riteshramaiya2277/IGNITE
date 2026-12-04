@@ -168,10 +168,7 @@ namespace IGNITE.Student
                 DatabaseHelper.CreateParam("@UserId", userId));
             int badgeCount = badgeCountObj != null && badgeCountObj != DBNull.Value ? Convert.ToInt32(badgeCountObj) : 0;
 
-            object maxStreakObj = DatabaseHelper.ExecuteScalar(
-                "SELECT ISNULL(MAX(CurrentStreak), 0) FROM Habits WHERE UserId = @UserId AND Status = 'Active'",
-                DatabaseHelper.CreateParam("@UserId", userId));
-            int streak = maxStreakObj != null && maxStreakObj != DBNull.Value ? Convert.ToInt32(maxStreakObj) : 0;
+            int streak = GamificationHelper.GetUserLevelSummary(userId).ActiveStreakDays;
 
             litStatCompleted.Text = completedChallengesCount.ToString();
             litStatBadges.Text = badgeCount.ToString();

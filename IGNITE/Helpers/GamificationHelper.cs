@@ -279,10 +279,7 @@ namespace IGNITE.Helpers
                 summary.ProgressPercent = 100;
             }
 
-            object maxStreak = DatabaseHelper.ExecuteScalar(
-                "SELECT ISNULL(MAX(CurrentStreak), 0) FROM Habits WHERE UserId = @UserId AND Status = 'Active'",
-                DatabaseHelper.CreateParam("@UserId", userId));
-            summary.ActiveStreakDays = maxStreak != null && maxStreak != DBNull.Value ? Convert.ToInt32(maxStreak) : 0;
+            summary.ActiveStreakDays = GetEffectiveLoginStreak(userId);
 
             object unreadObj = DatabaseHelper.ExecuteScalar(
                 "SELECT COUNT(*) FROM Notifications WHERE UserId = @UserId AND IsRead = 0",
@@ -290,6 +287,96 @@ namespace IGNITE.Helpers
             summary.UnreadNotifications = unreadObj != null && unreadObj != DBNull.Value ? Convert.ToInt32(unreadObj) : 0;
 
             return summary;
+        }
+
+        /// <summary>
+        /// Records a login for today (counted once per calendar day).
+        /// Consecutive daily logins increment LoginStreak; skipping one or more full days resets it to 1.
+        /// </summary>
+        public static int RecordDailyLogin(int userId)
+        {
+            if (userId <= 0) return 0;
+
+            DataTable dt = DatabaseHelper.ExecuteQuery(
+                @"SELECT LastLoginAt, ISNULL(LoginStreak, 0) AS LoginStreak, ISNULL(BestLoginStreak, 0) AS BestLoginStreak
+                  FROM dbo.Users
+                  WHERE UserId = @UserId",
+                DatabaseHelper.CreateParam("@UserId", userId));
+
+            if (dt.Rows.Count == 0) return 0;
+
+            DataRow row = dt.Rows[0];
+            DateTime? lastLogin = DatabaseHelper.GetNullableDateTime(row, "LastLoginAt");
+            int curStreak = DatabaseHelper.GetInt(row, "LoginStreak", 0);
+            int bestStreak = DatabaseHelper.GetInt(row, "BestLoginStreak", 0);
+
+            DateTime today = DateTime.Today;
+            DateTime yesterday = today.AddDays(-1);
+            int newStreak;
+
+            if (lastLogin.HasValue && lastLogin.Value.Date == today)
+            {
+                // Already logged in today: count at most once per day
+                newStreak = Math.Max(1, curStreak);
+            }
+            else if (lastLogin.HasValue && lastLogin.Value.Date == yesterday)
+            {
+                // Consecutive day login
+                newStreak = Math.Max(1, curStreak) + 1;
+            }
+            else
+            {
+                // First login or skipped one or more days -> streak broke, restart at 1
+                newStreak = 1;
+            }
+
+            int newBest = Math.Max(bestStreak, newStreak);
+
+            DatabaseHelper.ExecuteNonQuery(
+                @"UPDATE dbo.Users
+                  SET LastLoginAt = GETDATE(),
+                      LoginStreak = @LoginStreak,
+                      BestLoginStreak = @BestLoginStreak,
+                      UpdatedAt = GETDATE()
+                  WHERE UserId = @UserId",
+                DatabaseHelper.CreateParam("@LoginStreak", newStreak),
+                DatabaseHelper.CreateParam("@BestLoginStreak", newBest),
+                DatabaseHelper.CreateParam("@UserId", userId));
+
+            return newStreak;
+        }
+
+        /// <summary>
+        /// Returns the current login streak, resetting it to 0 in DB if at least one full day was skipped.
+        /// </summary>
+        public static int GetEffectiveLoginStreak(int userId)
+        {
+            if (userId <= 0) return 0;
+
+            DataTable dt = DatabaseHelper.ExecuteQuery(
+                @"SELECT LastLoginAt, ISNULL(LoginStreak, 0) AS LoginStreak
+                  FROM dbo.Users
+                  WHERE UserId = @UserId",
+                DatabaseHelper.CreateParam("@UserId", userId));
+
+            if (dt.Rows.Count == 0) return 0;
+
+            DateTime? lastLogin = DatabaseHelper.GetNullableDateTime(dt.Rows[0], "LastLoginAt");
+            int curStreak = DatabaseHelper.GetInt(dt.Rows[0], "LoginStreak", 0);
+            DateTime yesterday = DateTime.Today.AddDays(-1);
+
+            if (!lastLogin.HasValue || lastLogin.Value.Date < yesterday)
+            {
+                if (curStreak > 0)
+                {
+                    DatabaseHelper.ExecuteNonQuery(
+                        "UPDATE dbo.Users SET LoginStreak = 0, UpdatedAt = GETDATE() WHERE UserId = @UserId",
+                        DatabaseHelper.CreateParam("@UserId", userId));
+                }
+                return 0;
+            }
+
+            return Math.Max(0, curStreak);
         }
 
         public static bool IsHabitScheduledOnDate(string frequency, string scheduledDays, DateTime date)
@@ -763,7 +850,11 @@ namespace IGNITE.Helpers
                 @"SELECT
                     (SELECT COUNT(*) FROM HabitLogs WHERE UserId = @UserId AND IsCompleted = 1) AS HabitCount,
                     (SELECT COUNT(*) FROM Tasks WHERE UserId = @UserId AND Status = 'Completed' AND ISNULL(IsArchived, 0) = 0) AS TaskCount,
-                    (SELECT ISNULL(MAX(BestStreak), 0) FROM Habits WHERE UserId = @UserId) AS StreakDays,
+                    (SELECT CASE
+                        WHEN ISNULL((SELECT BestLoginStreak FROM Users WHERE UserId = @UserId), 0) > ISNULL((SELECT MAX(BestStreak) FROM Habits WHERE UserId = @UserId), 0)
+                        THEN ISNULL((SELECT BestLoginStreak FROM Users WHERE UserId = @UserId), 0)
+                        ELSE ISNULL((SELECT MAX(BestStreak) FROM Habits WHERE UserId = @UserId), 0)
+                     END) AS StreakDays,
                     (SELECT COUNT(*) FROM Goals WHERE UserId = @UserId AND Status = 'Completed') AS GoalCount,
                     (SELECT COUNT(*) FROM ChallengeParticipants WHERE UserId = @UserId) AS ChallengeCount,
                     (SELECT COUNT(*) FROM QuestProgress WHERE UserId = @UserId AND IsCompleted = 1) AS QuestCount,

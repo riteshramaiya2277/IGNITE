@@ -111,22 +111,24 @@ namespace IGNITE.AuthOnboarding
                 }
 
                 int userId = DatabaseHelper.GetInt(userRow, "UserId");
-                DatabaseHelper.ExecuteNonQuery(
-                    "UPDATE dbo.Users SET LastLoginAt = GETDATE(), UpdatedAt = GETDATE() WHERE UserId = @UserId",
-                    DatabaseHelper.CreateParam("@UserId", userId));
-
-                AuthHelper.SignInUser(Context, userRow, rememberMe: false);
-
                 string role = DatabaseHelper.GetString(userRow, "Role", "Student");
                 if (string.Equals(role, "Management", StringComparison.OrdinalIgnoreCase))
                 {
+                    DatabaseHelper.ExecuteNonQuery(
+                        "UPDATE dbo.Users SET LastLoginAt = GETDATE(), UpdatedAt = GETDATE() WHERE UserId = @UserId",
+                        DatabaseHelper.CreateParam("@UserId", userId));
+                    AuthHelper.SignInUser(Context, userRow, rememberMe: false);
                     Response.Redirect(ResolveUrl("~/Admin/Overview.aspx"), false);
                     Context.ApplicationInstance.CompleteRequest();
                     return;
                 }
 
-                // Trigger daily login quest & deadline/streak notifications for students
+                GamificationHelper.RecordDailyLogin(userId);
+                AuthHelper.SignInUser(Context, userRow, rememberMe: false);
+
+                // Trigger daily login quest, streak achievements & smart reminders for students
                 GamificationHelper.UpdateQuestProgress(userId, "LoginBased", 1);
+                GamificationHelper.EvaluateAchievements(userId);
                 GamificationHelper.GenerateSmartReminders(userId);
 
                 bool profileComplete = DatabaseHelper.GetBool(userRow, "ProfileComplete", true);
